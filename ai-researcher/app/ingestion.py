@@ -2,20 +2,17 @@ import sys, builtins
 __print = builtins.print
 def print(*args, **kwargs):
     kwargs['file'] = sys.stderr
+    kwargs.setdefault('flush', True)
     __print(*args, **kwargs)
 
 import os
 import glob
-from typing import List, Dict, Any
-import google.generativeai as genai
+from typing import List, Dict, Any, Optional
 
-from .graph_store import GraphitiStore
+from .graph_store import get_store
 from .memory import ZepMemoryStore
 from .models import DocumentChunk
 
-# Setup Gemini API key
-# Expects GEMINI_API_KEY environment variable to be set
-genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
 
 def simple_markdown_chunker(text: str, max_chunk_size: int = 1000) -> List[str]:
     """
@@ -41,17 +38,11 @@ def simple_markdown_chunker(text: str, max_chunk_size: int = 1000) -> List[str]:
 class IngestionPipeline:
     def __init__(self, data_dir: str):
         self.data_dir = data_dir
-        # We use a Gemini embedding model
-        self.embedding_model = "models/text-embedding-004"
-        
-        try:
-            self.graph_store = GraphitiStore()
-            self.graph_store.setup_schema()
-            self.memory_store = ZepMemoryStore()
-        except Exception as e:
-            print(f"Warning: Could not initialize backing stores during ingestion setup. {e}")
-            self.graph_store = None
-            self.memory_store = None
+        self.root_data_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data"
+        )
+        self.graph_store = get_store()
+        self.memory_store = ZepMemoryStore()
         
     def load_documents(self) -> List[DocumentChunk]:
         """Loads all markdown and text documents from the data directory."""
@@ -59,20 +50,34 @@ class IngestionPipeline:
         for ext in ("*.md", "*.txt"):
             search_pattern = os.path.join(self.data_dir, f"**/{ext}")
             files.extend(glob.glob(search_pattern, recursive=True))
+        files = sorted(set(files))
+        print(f"Discovered {len(files)} document file(s) in {self.data_dir}:")
         
         all_chunks = []
         for file_path in files:
             with open(file_path, "r", encoding="utf-8") as f:
                 content = f.read()
-                
+
+            # Use path relative to root data/ folder if inside data/, so subfolder names
+            # are preserved (e.g. "Imagekit-Plugin/imagekit-mcp-manual.md")
+            try:
+                rel_to_root = os.path.relpath(file_path, self.root_data_dir).replace("\\", "/")
+                if not rel_to_root.startswith(".."):
+                    rel_path = rel_to_root
+                else:
+                    rel_path = os.path.relpath(file_path, self.data_dir).replace("\\", "/")
+            except ValueError:
+                rel_path = os.path.basename(file_path)
+
             filename = os.path.basename(file_path)
             
             # Chunk the document
             text_chunks = simple_markdown_chunker(content)
+            print(f"  - {rel_path}: {len(text_chunks)} chunks")
             
             for i, chunk_text in enumerate(text_chunks):
                 chunk = DocumentChunk(
-                    metadata={"source": filename, "chunk_index": i},
+                    metadata={"source": filename, "rel_path": rel_path, "chunk_index": i},
                     content=chunk_text
                 )
                 all_chunks.append(chunk)
@@ -80,7 +85,7 @@ class IngestionPipeline:
         return all_chunks
         
     async def process_all(self) -> List[DocumentChunk]:
-        """Runs the full ingestion and embedding pipeline using Graphiti."""
+        """Runs the additive (append-only) ingestion and embedding pipeline using Graphiti."""
         print(f"Loading documents from {self.data_dir}...")
         chunks = self.load_documents()
         
@@ -88,24 +93,40 @@ class IngestionPipeline:
             print("No documents found to ingest.")
             return []
             
-        print(f"Loaded {len(chunks)} chunks. Storing chunks directly into Neo4j Graph Store (Graphiti handles extraction and embedding)...")
+        await self.graph_store.setup_schema()
+        print(f"Loaded {len(chunks)} chunks. Appending chunks into Graphiti ({self.graph_store.describe()})...")
         if self.graph_store:
-            await self.graph_store.store_chunks(chunks)
+            await self.graph_store.store_chunks(chunks, skip_existing=True)
             
         if self.memory_store:
             print("Recording ingestion event in memory...")
             await self.memory_store.add_memory(
                 user_input=f"Ingest documents from {self.data_dir}",
-                agent_response=f"Successfully ingested {len(chunks)} chunks.",
+                agent_response=f"Successfully ensured {len(chunks)} chunks from {self.data_dir} are in the knowledge graph.",
                 metadata={"type": "ingestion_event", "chunk_count": len(chunks)}
             )
             
         return chunks
 
-def get_library_path() -> str:
+def get_library_path(cli_args: Optional[List[str]] = None) -> str:
     current_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     default_path = os.path.join(current_dir, "data")
-    
+
+    # Allow passing a target folder or subfolder as CLI arg:
+    # e.g., `uv run python -m app.ingestion data/Imagekit-Plugin`
+    for arg in (cli_args or []):
+        if not arg.startswith("-") and arg.strip():
+            arg_path = arg.strip()
+            if os.path.isabs(arg_path):
+                return arg_path
+            candidate = os.path.join(current_dir, arg_path)
+            if os.path.exists(candidate):
+                return candidate
+            candidate_in_data = os.path.join(default_path, arg_path)
+            if os.path.exists(candidate_in_data):
+                return candidate_in_data
+            return candidate
+
     # Do NOT use input() here because it breaks MCP stdio communication
     env_path = os.environ.get("DOCUMENT_LIBRARY_PATH")
     if env_path:
@@ -114,8 +135,8 @@ def get_library_path() -> str:
     return default_path
 
 if __name__ == "__main__":
-    # Test the pipeline
-    data_dir = get_library_path()
+    cli_args = sys.argv[1:]
+    data_dir = get_library_path(cli_args)
     
     if not os.path.exists(data_dir):
         os.makedirs(data_dir, exist_ok=True)
@@ -124,6 +145,4 @@ if __name__ == "__main__":
     pipeline = IngestionPipeline(data_dir=data_dir)
     import asyncio
     chunks = asyncio.run(pipeline.process_all())
-    
-    for c in chunks:
-        print(f"Chunk from {c.metadata['source']} (length: {len(c.content)})")
+    print(f"Completed additive ingestion of {len(chunks)} total chunks from {data_dir}.")

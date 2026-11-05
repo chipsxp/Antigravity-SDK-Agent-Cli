@@ -8,20 +8,38 @@ def print(*args, **kwargs):
     __print(*args, **kwargs)
 
 import os
-import google.auth
+from functools import cached_property
+from openai import AsyncOpenAI
 
 from google.adk.agents import Agent
 from google.adk.apps import App
-from google.adk.models import Gemini
-from google.genai import types
+from google.adk.labs.openai import OpenAILlm
 
 from .retrieval import RetrievalEngine
-from .graph_store import GraphitiStore
+from .graph_store import (
+    get_store,
+    BASE_URL,
+    API_KEY,
+    LLM_MODEL,
+    LLM_MAX_TOKENS,
+)
 from .memory import ZepMemoryStore
+
+
+class LocalOpenAILlm(OpenAILlm):
+    """ADK LLM adapter for local OpenAI-compatible servers (Ollama / LM Studio)."""
+
+    base_url: str = BASE_URL
+    api_key: str = API_KEY
+
+    @cached_property
+    def _openai_client(self) -> AsyncOpenAI:
+        return AsyncOpenAI(base_url=self.base_url, api_key=self.api_key)
+
 
 # Initialize backing stores
 try:
-    graph_store = GraphitiStore()
+    graph_store = get_store()
     retrieval_engine = RetrievalEngine(graph_store)
     memory_store = ZepMemoryStore()
 except Exception as e:
@@ -31,13 +49,13 @@ except Exception as e:
     retrieval_engine = None
     memory_store = None
 
-def query_library_framework(query: str) -> str:
+async def query_library_framework(query: str) -> str:
     """
-    Searches the developer's framework library (stored in Neo4j) for information.
+    Searches the developer's framework library (stored in the local Graphiti knowledge graph) for information.
     Use this tool when you need to understand how a framework works or find documentation.
     """
     if not retrieval_engine: return "Database connection error."
-    results = retrieval_engine.graph_rag_search(query)
+    results = await retrieval_engine.search_async(query)
     
     if not results.get("best_match_chunk"):
         return "No relevant framework documentation found."
@@ -45,13 +63,13 @@ def query_library_framework(query: str) -> str:
     context = results.get("full_document_context", "")
     return f"Found documentation context:\n\n{context}"
 
-def recall_past_experience(scenario: str) -> str:
+async def recall_past_experience(scenario: str) -> str:
     """
-    Searches the Zep memory store for past solutions and experiences related to a scenario.
+    Searches the Graphiti memory store for past solutions and experiences related to a scenario.
     Use this tool to see if you have solved a similar problem before.
     """
     if not memory_store: return "Database connection error."
-    results = memory_store.search_memory(scenario)
+    results = await memory_store.search_memory_async(scenario)
     if not results:
         return "No past experience found for this scenario."
         
@@ -70,9 +88,11 @@ async def record_solution_outcome(scenario: str, solution: str, successful: bool
 
 root_agent = Agent(
     name="root_agent",
-    model=Gemini(
-        model="gemini-flash-latest",
-        retry_options=types.HttpRetryOptions(attempts=3),
+    model=LocalOpenAILlm(
+        model=LLM_MODEL,
+        max_tokens=LLM_MAX_TOKENS,
+        base_url=BASE_URL,
+        api_key=API_KEY,
     ),
     instruction=(
         "You are an AI Document Library Researcher. "

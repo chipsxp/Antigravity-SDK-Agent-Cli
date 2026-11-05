@@ -1,0 +1,39 @@
+services:
+  # Primary graph database: FalkorDB (low-latency, GraphBLAS sparse matrix representation)
+  # Default service launched by `docker compose up -d`
+  falkordb:
+    image: falkordb/falkordb:latest
+    container_name: ai-researcher-falkordb
+    ports:
+      # Bind to loopback interface for local security
+      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - falkordb-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Alternative fallback: Neo4j Community Edition (GPLv3)
+  # Start only when explicitly requested: `docker compose --profile neo4j up -d neo4j`
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: ai-researcher-neo4j-community
+    profiles:
+      - neo4j
+    ports:
+      - "127.0.0.1:7474:7474" # HTTP Browser
+      - "127.0.0.1:7687:7687" # Bolt Protocol
+    environment:
+      - NEO4J_AUTH=neo4j/testpassword123
+      - NEO4J_PLUGINS=["apoc"]
+    volumes:
+      - neo4j-data:/data
+    restart: unless-stopped
+
+volumes:
+  falkordb-data:
+  neo4j-data:

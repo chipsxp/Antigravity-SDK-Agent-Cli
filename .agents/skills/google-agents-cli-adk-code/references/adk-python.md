@@ -317,6 +317,36 @@ agent = Agent(model=LiteLlm(model="anthropic/claude-sonnet-4-20250514"), ...)
 agent = Agent(model=LiteLlm(model="ollama_chat/llama3:instruct"), ...)
 ```
 
+### Local OpenAI-Compatible Models (Ollama / vLLM) Without LiteLLM
+
+In `google-adk>=2.0`, you can use `google.adk.labs.openai.OpenAILlm` directly against a local Ollama `/v1` endpoint without installing `litellm` by overriding the `_openai_client` cached property:
+
+```python
+from functools import cached_property
+from openai import AsyncOpenAI
+from google.adk.agents import Agent
+from google.adk.labs.openai import OpenAILlm
+
+
+class LocalOpenAILlm(OpenAILlm):
+    """Routes ADK's built-in OpenAI adapter to a local OpenAI-compatible server (e.g. Ollama)."""
+
+    base_url: str = "http://localhost:11434/v1"
+    api_key: str = "ollama"
+
+    @cached_property
+    def _openai_client(self) -> AsyncOpenAI:
+        return AsyncOpenAI(base_url=self.base_url, api_key=self.api_key)
+
+
+root_agent = Agent(
+    name="local_agent",
+    model=LocalOpenAILlm(model="gemma4:12b"),
+    instruction="...",
+    tools=[...],
+)
+```
+
 ### Vertex AI Native Models
 
 ```python
@@ -864,6 +894,69 @@ Sessions are ephemeral by default (`InMemorySessionService`); use `DatabaseSessi
 Since ambient agents have no interactive user, route outputs via structured logging (JSON stdout → Cloud Logging → Cloud Monitoring alerts), Pub/Sub, or tool-based integrations (email, Jira, Slack).
 
 **Before implementing an ambient agent, clone and study the production sample** — it covers trigger wiring, middleware, structured logging, and Terraform. See the Notable Samples table in `/google-agents-cli-workflow` Phase 1. [Full docs](https://adk.dev/runtime/ambient-agents/).
+
+---
+
+## 14. Local Knowledge Graph RAG with Zep Graphiti (`graphiti-core[falkordb]`) & Ollama
+
+When building a 100% local ADK knowledge-graph agent backed by **Zep Graphiti** (`graphiti-core[falkordb]`), **FalkorDB** (or **Neo4j Community Edition**), and **Ollama** (`gemma4:12b` + `embeddinggemma-2:latest`), follow these hard-won operational rules:
+
+### Critical Pitfall 1: Use `OpenAIGenericClient`, Never `OpenAIClient`, for Local Ollama
+- `graphiti_core.llm_client.openai_client.OpenAIClient` calls OpenAI's proprietary `/v1/responses` (`responses.parse`) endpoint and `BaseOpenAIClient.__init__` silently overwrites `LLMConfig.max_tokens` with `DEFAULT_MAX_TOKENS = 4096`.
+- Instead, use `graphiti_core.llm_client.openai_generic_client.OpenAIGenericClient`, which is purpose-built for `/v1/chat/completions` servers (Ollama, vLLM, llama.cpp) with native `json_schema` constrained decoding and `max_tokens=16384`.
+
+### Critical Pitfall 2: Disable `<thought>` Loops on Local Reasoning Models (`reasoning_effort='none'`)
+- Reasoning models like `gemma4:12b` in Ollama enable thinking traces by default. On dense Markdown tables or glossary bullet lists, the model can spend 10–20+ minutes generating thinking tokens until it hits `max_tokens`, returning an empty `content` string (`Invalid JSON: EOF while parsing a value` or `EmptyResponseError: LLM returned an empty response`).
+- Subclass `OpenAIGenericClient` and pass `reasoning_effort="none"` to `self.client.chat.completions.create(...)`. This disables internal thinking loops during Graphiti's JSON extraction and cuts per-chunk ingestion time from 20+ minutes to **5–45 seconds** with zero errors:
+
+```python
+import os, json
+from dotenv import load_dotenv
+
+# CRITICAL: Load .env and set SEMAPHORE_LIMIT BEFORE importing graphiti_core,
+# because graphiti_core reads EMBEDDING_DIM and SEMAPHORE_LIMIT at import time.
+load_dotenv()
+os.environ.setdefault("SEMAPHORE_LIMIT", "2")
+
+from graphiti_core import Graphiti
+from graphiti_core.driver.falkordb_driver import FalkorDriver
+from graphiti_core.llm_client.config import LLMConfig, ModelSize
+from graphiti_core.llm_client.errors import EmptyResponseError
+from graphiti_core.llm_client.openai_generic_client import OpenAIGenericClient
+
+
+class LocalOllamaClient(OpenAIGenericClient):
+    """Disables thinking traces on local Ollama reasoning models (e.g. gemma4:12b)
+    during Graphiti structured JSON extraction."""
+
+    async def _generate_response(
+        self, messages, response_model=None, max_tokens: int = 16384,
+        model_size: ModelSize = ModelSize.medium, *, model: str | None = None,
+    ):
+        openai_messages = [
+            {"role": m.role, "content": self._clean_input(m.content)}
+            for m in messages if m.role in ("user", "system")
+        ]
+        response = await self.client.chat.completions.create(
+            model=model or self.model,
+            messages=openai_messages,
+            temperature=self.temperature,
+            max_tokens=max_tokens,
+            reasoning_effort="none",
+            response_format=self._build_response_format(response_model),
+        )
+        result = response.choices[0].message.content or ""
+        if not result:
+            raise EmptyResponseError("LLM returned an empty response")
+        return json.loads(self._strip_code_fences(result))
+```
+
+### Critical Pitfall 3: Single-GPU Concurrency Tuning
+- `graphiti_core` defaults to `SEMAPHORE_LIMIT = 10` concurrent internal LLM coroutines per episode. Combined with parallel chunk ingestion, this floods a single local GPU with 20+ simultaneous requests.
+- For single-GPU local Ollama setups, set:
+  - `INGEST_CONCURRENCY="1"` (ingest one chunk at a time)
+  - `SEMAPHORE_LIMIT="2"` and pass `max_coroutines=2` to `Graphiti(...)`
+  - `LOCAL_LLM_MAX_TOKENS="16384"` and `LOCAL_LLM_REASONING_EFFORT="none"`
 
 ---
 

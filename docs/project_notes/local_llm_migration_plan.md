@@ -37,17 +37,17 @@ self.embedder = OpenAIEmbedder(config=embed_config)
 ```
 
 ### 2. Update `.env` File (On the New PC)
-Add the local endpoints and update the Neo4j credentials. Ensure you use `neo4j+ssc://` for Neo4j to bypass Windows SSL interception.
+Add the local endpoints and pick a graph backend (see `.env.example`; FalkorDB via `docker compose up -d` is the default).
 
 ```env
 OLLAMA_BASE_URL="http://localhost:11434/v1"
 OLLAMA_MODEL="gemma2"
 OLLAMA_EMBED_MODEL="nomic-embed-text"
 
-# Neo4j configuration from Aura
-NEO4J_URI="neo4j+ssc://2eeeb123.databases.neo4j.io"
-NEO4J_USERNAME="2eeeb123"
-NEO4J_PASSWORD="your-new-password"
+# Graph backend (local Docker, see docker-compose.yml)
+GRAPH_BACKEND="falkordb"
+FALKORDB_HOST="localhost"
+FALKORDB_PORT="6379"
 ```
 
 ### 3. Run Ingestion

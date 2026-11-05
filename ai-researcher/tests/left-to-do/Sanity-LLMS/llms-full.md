@@ -38793,7 +38793,7 @@ By default, unauthenticated users have read access to published documents (with 
 Sanity uses tokens for authentication, which are generated when you log in and then attached to all API requests in the HTTP `Authorization` header, for example:
 
 ```text
-Authorization: Bearer skE5UXUmBEy7U50jcG4In4v4xoHZTlduDxQYet8Y84tsTqAZxp2reIPJsA1JzqXJno2qcpauGwPfjHpU
+Authorization: Bearer <SANITY_PERSONAL_TOKEN>
 ```
 
 The content studio handles this for you automatically when you log in, and the command-line tool will generate and store a personal token when you run [sanity login](https://www.sanity.io/docs/cli-reference/manage).

@@ -1,6 +1,9 @@
 import asyncio
+from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+PROJECT_DIR = str(Path(__file__).resolve().parent)
 
 async def run_mcp_test():
     print("Starting MCP Client Test...")
@@ -10,7 +13,7 @@ async def run_mcp_test():
         command="uv",
         args=[
             "--directory",
-            "C:/Users/Grah/ChipsXP/Git-Repo/antigravity-sdk-python/ai-researcher",
+            PROJECT_DIR,
             "run",
             "--env-file",
             ".env",
@@ -32,13 +35,13 @@ async def run_mcp_test():
             for tool in tools.tools:
                 print(f"- {tool.name}: {tool.description}")
 
-            # Test trigger_ingestion tool
-            print("\nTesting trigger_ingestion tool...")
-            try:
-                result = await session.call_tool("trigger_ingestion", arguments={})
-                print(f"Result: {result.content}")
-            except Exception as e:
-                print(f"Tool call failed: {e}")
+            # Test ask_researcher tool (uses local Ollama gemma4:12b + FalkorDB)
+            print("\nTesting ask_researcher tool...")
+            res = await session.call_tool(
+                "ask_researcher",
+                arguments={"query": "Which database does Graphiti use for storage?"},
+            )
+            print(f"Result: {res.content}")
 
 if __name__ == "__main__":
     asyncio.run(run_mcp_test())

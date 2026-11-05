@@ -6,8 +6,8 @@ def print(*args, **kwargs):
 
 import os
 from typing import Dict, Any, List
-import requests
-from .graph_store import GraphitiStore
+import asyncio
+from .graph_store import get_store
 
 class ZepMemoryStore:
     """
@@ -16,9 +16,9 @@ class ZepMemoryStore:
     """
     def __init__(self):
         # We share the same Graphiti connection logic
-        self.store = GraphitiStore()
+        self.store = get_store()
         self.client = self.store.client
-        print(f"Initialized Memory Store connecting to Graphiti at {self.store.uri}")
+        print(f"Initialized Memory Store connecting to Graphiti at {self.store.describe()}")
 
     async def add_memory(self, user_input: str, agent_response: str, metadata: Dict[str, Any] = None):
         """Adds a conversational turn to Graphiti episodic memory."""
@@ -40,13 +40,23 @@ class ZepMemoryStore:
             source_description="Agent memory"
         )
 
-    def search_memory(self, query: str, limit: int = 3) -> List[Dict[str, Any]]:
+    async def search_memory_async(self, query: str, limit: int = 3) -> List[Dict[str, Any]]:
         """Searches past sessions for similar resolutions using Graphiti."""
         if not self.client:
             print(f"[MOCK] Searching memory for: {query}")
             return []
-            
-        return []
+        try:
+            results = await self.client.search(query, num_results=limit)
+            formatted = []
+            for item in results:
+                content = getattr(item, 'name', '') or getattr(item, 'fact', '') or str(item)
+                formatted.append({"content": content, "metadata": {"source": "graphiti"}})
+            return formatted
+        except Exception as e:
+            print(f"Warning: memory search error: {e}")
+            return []
+
+
 
     async def record_experience(self, scenario: str, solution: str, successful: bool):
         """Records an outcome for future Graphiti validation."""
@@ -64,4 +74,4 @@ class ZepMemoryStore:
 if __name__ == "__main__":
     print("Testing Graphiti Memory Store...")
     zep = ZepMemoryStore()
-    zep.record_experience("How to start FastAPI", "uvicorn main:app", True)
+    asyncio.run(zep.record_experience("How to start FastAPI", "uvicorn main:app", True))

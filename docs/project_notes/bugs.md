@@ -23,3 +23,15 @@
 - **Root Cause**: (1) Single backslashes in JSON were stripped as invalid escape characters. (2) `uv` was executed outside the project directory so it couldn't find the `.venv`. (3) `mcp_server.py` was executed as a file path instead of a module, breaking relative imports like `from .agent import app`.
 - **Solution**: Reconfigured the MCP JSON block to use `--directory` with forward slashes (e.g., `C:/absolute/path/to/ai-researcher`), rely on the relative `.env`, and execute the server using `python -m app.mcp_server`.
 - **Prevention**: Always use forward slashes for paths in JSON configs. When launching Python modules with relative imports via `uv`, always use `--directory` to set context and `-m` with dot-notation to maintain package hierarchy.
+
+### 2026-10-29 - Graphiti `OpenAIClient` & Local Ollama Thinking Loops (`ExtractedEdges` / `EmptyResponseError`)
+- **Issue**: During Graphiti episode ingestion with local Ollama `gemma4:12b`, chunks either failed with `1 validation error for ExtractedEdges: Invalid JSON: EOF while parsing a value at line 1 column 0 [type=json_invalid, input_value='']` or stalled for 20+ minutes on Markdown tables/bullet lists with `LLM returned an empty response`.
+- **Root Cause**: (1) `graphiti_core.llm_client.openai_client.OpenAIClient` calls OpenAI's `/v1/responses` (`responses.parse`) endpoint and `BaseOpenAIClient.__init__` overwrites `config.max_tokens` with `DEFAULT_MAX_TOKENS = 4096`. (2) Even with `OpenAIGenericClient(max_tokens=16384)`, `gemma4:12b` has thinking mode (`<thought>`) enabled by default in Ollama and loops on dense tables/lists until hitting `max_tokens` with empty `content`. (3) Default `SEMAPHORE_LIMIT = 10` flooded a single local GPU.
+- **Solution**: Subclassed `OpenAIGenericClient` as `LocalOllamaClient` in `app/graph_store.py` passing `reasoning_effort='none'` and `max_tokens=16384` to `/v1/chat/completions`, and tuned `SEMAPHORE_LIMIT=2` and `INGEST_CONCURRENCY=1`. Per-chunk ingestion on table/prose chunks dropped from 23+ minutes to 5–45 seconds with 0 errors.
+- **Prevention**: Always use `OpenAIGenericClient` with `reasoning_effort='none'` (and `SEMAPHORE_LIMIT=2`, `INGEST_CONCURRENCY=1`) when running Graphiti against local single-GPU Ollama thinking models.
+
+### 2026-11-05 - MCP Python SDK 2.x Breaking Import (`FastMCP` Renamed to `MCPServer`)
+- **Issue**: After upgrading `mcp` to `2.3.0`, launching `python -m app.mcp_server` failed with `ModuleNotFoundError: No module named 'mcp.server.fastmcp'. This is mcp 2.x, where FastMCP was renamed to MCPServer (from mcp.server.mcpserver import MCPServer)`.
+- **Root Cause**: In `mcp >= 2.0`, `mcp.server.fastmcp.FastMCP` was replaced by `mcp.server.mcpserver.MCPServer` and `mcp.server.fastmcp` raises a stub `ModuleNotFoundError`.
+- **Solution**: Updated `app/mcp_server.py` to import `from mcp.server.mcpserver import MCPServer as FastMCP` with a fallback to `from mcp.server.fastmcp import FastMCP` for `mcp 1.x` compatibility.
+- **Prevention**: Always test `--mode mcp` via `scripts/ingest_and_ask.py` after upgrading `mcp` dependencies.

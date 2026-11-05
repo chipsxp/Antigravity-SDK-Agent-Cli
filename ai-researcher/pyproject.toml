@@ -1,25 +1,35 @@
 [project]
 name = "ai-researcher"
 version = "0.1.0"
-description = ""
+description = "Local MCP knowledge graph researcher backed by Graphiti and FalkorDB"
+license = { text = "MIT" }
 authors = [
     {name = "Your Name", email = "your@email.com"},
 ]
-
-
 
 dependencies = [
     "google-adk[gcp]>=2.0.0,<3.0.0",
     "opentelemetry-instrumentation-google-genai>=0.1.0,<1.0.0",
     "gcsfs>=2024.11.0",
     "google-cloud-logging>=3.12.0,<4.0.0",
-    "neo4j>=5.14.0",
     "mcp>=0.1.0",
-    "zep-python>=2.0.0",
-    "graphiti-core>=0.29.2",
-    "google-generativeai>=0.8.6",
+    "graphiti-core[falkordb]>=0.31.2",
+    "sentence-transformers>=3.0.0",
+    "torch",
 ]
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.12"
+
+# The reranker runs on the local GPU, so torch must resolve to a CUDA build.
+# Without this index uv pulls PyPI's CPU-only wheel and inference silently
+# drops to the CPU. Change cu132 if `uv pip install --torch-backend=auto`
+# reports a different backend for your GPU.
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu132" }
 
 
 [dependency-groups]
@@ -58,7 +68,7 @@ select = [
 ignore = ["E501", "C901", "B006"] # ignore line too long, too complex
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "frontend"]
+known-first-party = ["app"]
 
 [tool.ty]
 # ty is Astral's Rust-based type checker (same team as ruff/uv)
@@ -83,9 +93,7 @@ deprecated = "ignore"
 
 [tool.codespell]
 ignore-words-list = "rouge"
-skip = "./locust_env/*,uv.lock,.venv,./frontend,**/package-lock.json"
-
-
+skip = "./locust_env/*,uv.lock,.venv,**/package-lock.json"
 
 
 [build-system]
@@ -98,6 +106,4 @@ pythonpath = "."
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.hatch.build.targets.wheel]
-packages = ["app","frontend"]
-
-
+packages = ["app"]

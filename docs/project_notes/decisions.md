@@ -52,3 +52,26 @@
 - ✅ Exposes the full agent reasoning loop via standard MCP protocol.
 - ✅ `run_debug` abstracts all session management, making the MCP tool code extremely concise.
 - ❌ Raw text extraction is required (`event.content.parts[0].text`) to strip binary thought signatures from the Gemini API before returning to the MCP client.
+
+### ADR-004: Replace Neo4j Desktop with FalkorDB and Graphiti Driver (2026-10-27)
+
+**Context:**
+- Neo4j Desktop creates local databases governed by Neo4j's proprietary Enterprise "for Developers" evaluation terms, prohibiting production use and complicating public distribution through GitHub.
+- We need a 100% locally runnable, open/shareable temporal knowledge graph backend integrated with Graphiti and local LLMs (Ollama / LM Studio).
+
+**Decision:**
+- Adopt FalkorDB via Docker (`falkordb/falkordb`) as the primary graph backend for `ai-researcher` using Graphiti's official `FalkorDriver`.
+- Provide an environment-variable toggle (`GRAPH_BACKEND=neo4j`) allowing users to optionally target Neo4j Community Edition (GPLv3) via Docker.
+- Eliminate raw Cypher and `google-generativeai` direct bindings from `RetrievalEngine` in favor of backend-agnostic Graphiti search.
+- License the project repository under the **MIT License** for public distribution to all users.
+
+**Alternatives Considered:**
+- Kuzu / LadybugDB → Rejected: Upstream Kuzu is archived/deprecated in Graphiti-core.
+- Amazon Neptune → Rejected: Cloud-managed only, not locally runnable.
+- Pure Neo4j Community → Preserved as optional profile, but FalkorDB selected as default due to low latency, GraphBLAS representation, and native Graphiti support.
+
+**Consequences:**
+- ✅ Full public GitHub distribution compliance under the repository's **MIT License** without bundling proprietary enterprise database binaries.
+- ✅ Verified FalkorDB SSPLv1 (Version 1, Oct 16, 2018) terms: Section 13 applies only to offering FalkorDB as a managed/hosted service to third parties; free public code distribution on GitHub with local Docker execution is completely compliant.
+- ✅ Native Docker Compose deployment with ports bound to `127.0.0.1`.
+- ✅ Backend-agnostic search and memory using local Ollama models (`gemma4:12b` and `embeddinggemma-2:latest`) and BGE reranker.
