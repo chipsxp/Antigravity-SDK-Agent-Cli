@@ -51,6 +51,8 @@ ollama pull embeddinggemma-2:latest
 
 ---
 
+> [!WARNING]
+> **Which Python?** Ingestion must run on `ai-researcher/.venv` (Python 3.12 / `graphiti-core 0.31.2`). The repo-root `.venv` (Python 3.14) has **no** `graphiti_core`. Use `uv run python ...` from `ai-researcher/`, or `.` + `.venv` ... (the ai-researcher venv python). Full details: `docs/INGESTION_RUNBOOK.md`.
 ## Step 3: Set Up the Project Folder & Python Packages
 
 1. Unzip or clone the `ai-researcher` folder onto your computer.
