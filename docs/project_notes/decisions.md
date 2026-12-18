@@ -75,3 +75,26 @@
 - ✅ Verified FalkorDB SSPLv1 (Version 1, Oct 16, 2018) terms: Section 13 applies only to offering FalkorDB as a managed/hosted service to third parties; free public code distribution on GitHub with local Docker execution is completely compliant.
 - ✅ Native Docker Compose deployment with ports bound to `127.0.0.1`.
 - ✅ Backend-agnostic search and memory using local Ollama models (`gemma4:12b` and `embeddinggemma-2:latest`) and BGE reranker.
+
+### ADR-005: Domain-Isolated Manual Graphs, Per-Field Engineering Memory & Read-Only E2E Project Awareness (2026-12-05)
+
+**Context:**
+- Expanding `ai-researcher` across unrelated technical fields (`web-cms`, `adk-cli`, `3d-modeling`, and future domains like `pi-langchain`) causes vector cosine and BM25 similarity collisions on shared vocabulary (`Node`, `Scene`, `Plugin`, `Component`, `Agent`, `Session`) if manuals or experiences share a single flat graph.
+- Duplicating the entire `ai-researcher` server and GPU reranker per project/field wastes VRAM and forces re-ingesting manuals across projects, while ingesting raw project codebases or E2E logs bloats the graph database.
+- Debugging workflows also need structured memory of E2E bugs detected, root-cause theories, code edits applied, and explicit `fixed` (`yes`/`no`/`pending`) outcomes, plus sub-second metadata listing and warm model retention (`OLLAMA_KEEP_ALIVE="1h"`, `HF_HUB_OFFLINE="1"`).
+
+**Decision:**
+- Organize manuals under `ai-researcher/data/<domain>/<manual>/` with dynamic domain folder discovery (`app/domains.py`).
+- Leverage Graphiti's `group_id` multi-graph routing (`FalkorDriver.clone(database=group_id)` on FalkorDB; `WHERE n.group_id = $group_id` on Neo4j Community fallback) to provision **two physically isolated graphs per domain** inside the single FalkorDB container:
+  1. `<domain_slug>` (e.g., `web_cms`, `adk_cli`, `3d_modeling`) strictly for framework manual chunks and entities.
+  2. `<domain_slug>__memory` strictly for structured engineering/E2E experiences (`e2e_bug`, `root_cause_theory`, `code_edits_or_solution`, `fixed: yes|no|pending`), with deterministic non-blocking background persistence (`asyncio.create_task`) in `mcp_server.py`.
+- Keep external ongoing project awareness (`project_path`) strictly **zero-ingestion**: inspect E2E harness logs read-only (`app/project_context.py`) and write Markdown reports directly to `<project_path>/docs/research_reports/`.
+
+**Alternatives Considered:**
+- Separate Docker containers and `ai-researcher` copies per project/domain → Rejected: multiplies 1.1 GB GPU reranker VRAM usage and forces redundant manual ingestion.
+- Single shared graph with prompt-level domain filtering → Rejected: vector HNSW and BM25 candidates still collide across fields before LLM synthesis.
+
+**Consequences:**
+- ✅ 100% physical vector, BM25, entity, and memory isolation between fields (`web_cms`, `adk_cli`, `3d_modeling`, ...) inside one FalkorDB container and one GPU reranker singleton.
+- ✅ Both proven fixes (`fixed="yes"`) and disproven root-cause theories (`fixed="no"`) are preserved per field without polluting manual chunks or unrelated domains.
+- ✅ Sub-second `list_domains`, `list_ingested_manuals`, and `list_domain_memories` MCP tools plus warm 1-hour Ollama model retention.

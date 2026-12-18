@@ -20,3 +20,8 @@
 - **Description**: Implemented append-only library ingestion (`get_existing_episode_names()` and `skip_existing=True`), resolved Graphiti `LocalOllamaClient` max token truncation, and added dedicated scripts for first ingestion, progressive manual appending, and multi-turn querying across Terminal, MCP, and ADK Web interfaces.
 - **Notes**: Conducted full secret scan across all files, verified zero credentials/tokens committed, sanitized doc placeholders, and pushed complete runnable backup to `local-ai-researcher` branch for instant cloning or zip extraction on local Ollama/LM Studio workstations.
 
+### 2026-12-05 - Multi-Domain Graph Isolation (`web-cms`, `adk-cli`, `3d-modeling`) & Structured E2E Bug/Fix Memory
+- **Status**: Completed
+- **Description**: Reorganized `ai-researcher/data/` into isolated domain fields (`web-cms`, `adk-cli`, `3d-modeling`), migrated `default_db` losslessly to `web_cms` + `web_cms__memory`, added structured E2E bug/root-cause/code-edit/`fixed=yes|no|pending` memory, added read-only project E2E context & Markdown report generation, exposed 6 MCP tools (`list_domains`, `list_ingested_manuals`, `list_domain_memories`, `record_engineering_experience`, `trigger_ingestion`, `ask_researcher`), and configured `OLLAMA_KEEP_ALIVE="1h"` + `HF_HUB_OFFLINE="1"`.
+- **Notes**: Verified zero cross-domain vector or memory leakage across FalkorDB named graphs and verified Terminal, MCP, and ADK Web interfaces.
+
