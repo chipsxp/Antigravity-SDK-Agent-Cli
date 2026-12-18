@@ -207,3 +207,4 @@ tools/a2a-inspector/
 *.err
 scripts/_*.py
 
+reingest.pid
