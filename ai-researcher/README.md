@@ -4,6 +4,8 @@
 > **New to Python, Docker, Ollama, or MCP?**
 > Read our **[Step-by-Step Novice Getting Started Guide (`GETTING_STARTED_GUIDE.md`)](GETTING_STARTED_GUIDE.md)** for a complete walkthrough from installation to domain-isolated folder ingestion, E2E report generation, and multi-interface Q&A.
 
+> [!WARNING]
+> **Run ingestion with the correct interpreter.** Use `ai-researcher/.venv` (Python 3.12, `graphiti-core 0.31.2`). The repo-root `.venv` is Python 3.14 and has **no** `graphiti_core`, so bare `python reingest_run.py` fails if the repo-root venv is active. Full details: [`docs/INGESTION_RUNBOOK.md`](docs/INGESTION_RUNBOOK.md).
 The **AI Researcher** is a 100% local Model Context Protocol (MCP) server and agent built on **Google ADK**, **Zep Graphiti**, and **FalkorDB** (with **Neo4j Community Edition** as an optional fallback). It organizes documentation into **strictly isolated technical domain libraries** (`web-cms`, `adk-cli`, `3d-modeling`, and extensible custom domains) backed by local **Ollama** inference (`gemma4:12b` + `embeddinggemma-2:latest`, kept warm via `OLLAMA_KEEP_ALIVE="1h"`) and offline-cached GPU cross-encoder reranking (`BAAI/bge-reranker`, `HF_HUB_OFFLINE="1"`).
 
 Each domain gets **two physically separate FalkorDB graphs** inside the single local container:

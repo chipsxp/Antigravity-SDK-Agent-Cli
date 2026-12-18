@@ -1,6 +1,9 @@
 """Resumable sequential domain re-ingester.
 
-Usage:  python reingest_run.py turso strapi [sanity astro-cloudinary ...]
+Usage (use ai-researcher/.venv Python 3.12 + graphiti-core 0.31.2; NOT the repo-root .venv):
+    .\.venv\Scripts\python.exe reingest_run.py turso strapi [sanity astro-cloudinary ...]
+    # or, from ai-researcher/:  uv run python reingest_run.py turso strapi [...]
+    # See docs/INGESTION_RUNBOOK.md
 
 Each domain is ingested into its own isolated FalkorDB graph via the existing
 append-only pipeline (skip_existing=True), so this is fully resumable: re-running
