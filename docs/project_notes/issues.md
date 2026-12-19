@@ -25,3 +25,15 @@
 - **Description**: Reorganized `ai-researcher/data/` into isolated domain fields (`web-cms`, `adk-cli`, `3d-modeling`), migrated `default_db` losslessly to `web_cms` + `web_cms__memory`, added structured E2E bug/root-cause/code-edit/`fixed=yes|no|pending` memory, added read-only project E2E context & Markdown report generation, exposed 6 MCP tools (`list_domains`, `list_ingested_manuals`, `list_domain_memories`, `record_engineering_experience`, `trigger_ingestion`, `ask_researcher`), and configured `OLLAMA_KEEP_ALIVE="1h"` + `HF_HUB_OFFLINE="1"`.
 - **Notes**: Verified zero cross-domain vector or memory leakage across FalkorDB named graphs and verified Terminal, MCP, and ADK Web interfaces.
 
+
+### 2026-12-18 - HF Re-ingest Resume (turso/strapi/sanity/astro-cloudinary) & 6 Permanent FalkorDB Cypher-Syntax Stragglers
+- **Status**: Completed (99.94% ingested) / 6 chunks open
+- **Description**: Resumed the overnight HF (DeepSeek Flash) ingestion under FalkorDB. Final ingested counts: turso 252/252, strapi 1626/1626, sanity 4991/4994, astro-cloudinary 2888/2891, imagekit 20/20, paypal-sdk 7/7. During the large-graph runs, FalkorDB defaults (TIMEOUT=1000ms, MAX_QUEUED_QUERIES=25) caused Query timed out / Max pending queries exceeded storms; raised live to TIMEOUT=60000 and MAX_QUEUED_QUERIES=200 (see `ai-researcher/docs/INGESTION_RUNBOOK.md`).
+- **Notes**: 6 chunks fail deterministically and are NOT transient timeouts — retrying will not clear them. FalkorDB rejects the generated Cypher with `Syntax error at offset N near <token>`, i.e. an escaping/quoting gap in the Graphiti 0.31.2 FalkorDriver query builder for specific chunk content:
+  - sanity: `doc_Sanity-LLMS/llms-full.md_1184` -> Syntax error at offset 170 near 9
+  - sanity: `doc_Sanity-LLMS/llms-full.md_2495` -> Syntax error at offset 223 near path
+  - sanity: `doc_Sanity-LLMS/llms-full.md_4201` -> Syntax error at offset 114 near under
+  - astro-cloudinary: `doc_Astro-Cloudinary/astro-framework.txt_636` -> Syntax error at offset 115 near pattern
+  - astro-cloudinary: `doc_Astro-Cloudinary/astro-framework.txt_1692` -> Syntax error at offset 107 near pattern
+  - astro-cloudinary: `doc_Astro-Cloudinary/astro-framework.txt_1453` -> Syntax error at offset 159 near underscore
+  Fix path: harden FalkorDB value escaping/parameterization in the driver, or ingest these via the Neo4j path (which does not hit this). Tracked for the FalkorDB<->Neo4j backend/failover project.
