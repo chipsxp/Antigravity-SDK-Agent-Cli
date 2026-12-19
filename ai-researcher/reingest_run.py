@@ -1,4 +1,4 @@
-"""Resumable sequential domain re-ingester.
+r"""Resumable sequential domain re-ingester.
 
 Usage (use ai-researcher/.venv Python 3.12 + graphiti-core 0.31.2; NOT the repo-root .venv):
     .\.venv\Scripts\python.exe reingest_run.py turso strapi [sanity astro-cloudinary ...]
