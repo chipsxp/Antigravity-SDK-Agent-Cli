@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2779.310999999999 505.9" width="2779.310999999999" height="505.9" style="--bg:#18181B;--fg:#F4F4F5;--line:#71717A;--muted:#A1A1AA;--surface:#27272A;--border:#3F3F46;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="FalkorDB" data-label="Single FalkorDB Container (localhost:6379) — Physically Isolated Graphs">
+  <rect x="40" y="369" width="2699.310999999999" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="369" width="2699.310999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="52" y="383" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Single FalkorDB Container (localhost:6379) — Physically Isolated Graphs</text>
+</g>
+<polyline class="edge" data-from="IDE" data-to="MCP" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1657.802321428571,76.9 1657.8023214285713,124.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="MCP" data-to="Store" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1621.9116547619046,161.8 1621.9116547619046,197.8 1334.9087499999996,197.8 1334.9087499999996,209.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="MCP" data-to="Proj" data-style="dotted" data-arrow-start="false" data-arrow-end="true" data-label="Read E2E Test Logs &amp; Write Markdown Reports (Zero Graph Bloat)" points="1693.6929880952378,161.8 1693.6929880952378,197.8 2332.6187142857134,197.8 2332.6187142857134,278.1" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Store" data-to="G1" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="domain='web-cms'" points="1165.3751785714283,246.70000000000002 1165.3751785714283,258.70000000000005 623.5269999999998,258.70000000000005 623.5269999999998,351 260.37249999999995,351 260.37249999999995,413" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Store" data-to="M1" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="domain='web-cms'" points="1233.1886071428567,246.70000000000002 1233.1886071428567,270.70000000000005 925.0207499999997,270.70000000000005 925.0207499999997,351 756.7679999999998,351 756.7679999999998,413" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Store" data-to="G2" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="domain='adk-cli'" points="1301.0020357142853,246.70000000000002 1301.0020357142853,282.70000000000005 1195.3654999999997,282.70000000000005 1195.3654999999997,413" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Store" data-to="M2" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="domain='adk-cli'" points="1368.815464285714,246.70000000000002 1368.815464285714,282.70000000000005 1536.4234999999996,282.70000000000005 1536.4234999999996,351 1598.3949999999998,351 1598.3949999999998,413" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Store" data-to="G3" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="domain='3d-modeling'" points="1436.6288928571423,246.70000000000002 1436.6288928571423,270.70000000000005 1812.5539999999996,270.70000000000005 1812.5539999999996,351 2041.0679999999995,351 2041.0679999999995,413" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Store" data-to="M3" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="domain='3d-modeling'" points="1504.4423214285707,246.70000000000002 1504.4423214285707,258.70000000000005 2097.687249999999,258.70000000000005 2097.687249999999,351 2489.298499999999,351 2489.298499999999,413" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="MCP" data-to="Proj" data-label="Read E2E Test Logs &amp; Write Markdown Reports (Zero Graph Bloat)">
+  <rect x="2168.1187142857134" y="204.8" width="328.90599999999995" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="2332.5717142857134" y="219.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Read E2E Test Logs &amp; Write Markdown Reports (Zero Graph Bloat)</text>
+</g>
+<g class="edge-label" data-from="Store" data-to="G1" data-label="domain='web-cms'">
+  <rect x="572.0269999999998" y="289.70000000000005" width="102.59200000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="623.3229999999999" y="304.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">domain=&#39;web-cms&#39;</text>
+</g>
+<g class="edge-label" data-from="Store" data-to="M1" data-label="domain='web-cms'">
+  <rect x="873.5207499999997" y="289.70000000000005" width="102.59200000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="924.8167499999997" y="304.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">domain=&#39;web-cms&#39;</text>
+</g>
+<g class="edge-label" data-from="Store" data-to="G2" data-label="domain='adk-cli'">
+  <rect x="1148.3654999999997" y="289.70000000000005" width="93.08800000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1194.9094999999998" y="304.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">domain=&#39;adk-cli&#39;</text>
+</g>
+<g class="edge-label" data-from="Store" data-to="M2" data-label="domain='adk-cli'">
+  <rect x="1489.4234999999996" y="289.70000000000005" width="93.08800000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1535.9674999999997" y="304.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">domain=&#39;adk-cli&#39;</text>
+</g>
+<g class="edge-label" data-from="Store" data-to="G3" data-label="domain='3d-modeling'">
+  <rect x="1753.0539999999996" y="289.70000000000005" width="118.036" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1812.0719999999997" y="304.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">domain=&#39;3d-modeling&#39;</text>
+</g>
+<g class="edge-label" data-from="Store" data-to="M3" data-label="domain='3d-modeling'">
+  <rect x="2038.187249999999" y="289.70000000000005" width="118.036" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="2097.205249999999" y="304.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">domain=&#39;3d-modeling&#39;</text>
+</g>
+<g class="node" data-id="IDE" data-label="Antigravity IDE / E2E Harness / CLI / ADK Web" data-shape="rectangle">
+  <rect x="1503.8178214285713" y="40" width="307.96899999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1657.8023214285713" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Antigravity IDE / E2E Harness / CLI / ADK Web</text>
+</g>
+<g class="node" data-id="MCP" data-label="app/mcp_server.py &amp; scripts/" data-shape="rectangle">
+  <rect x="1550.1303214285713" y="124.9" width="215.34399999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1657.8023214285713" y="143.35000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">app/mcp_server.py &amp; scripts/</text>
+</g>
+<g class="node" data-id="Store" data-label="Shared GraphitiStore Singleton (1x GPU Reranker + Ollama keep_alive='1h')" data-shape="rectangle">
+  <rect x="1097.5617499999996" y="209.8" width="474.6939999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1334.9087499999996" y="228.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Shared GraphitiStore Singleton (1x GPU Reranker + Ollama keep_alive=&#39;1h&#39;)</text>
+</g>
+<g class="node" data-id="Proj" data-label="Ongoing Project Folder (project_path)" data-shape="rectangle">
+  <rect x="2201.6052142857134" y="278.1" width="262.02699999999993" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="2332.6187142857134" y="296.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Ongoing Project Folder (project_path)</text>
+</g>
+<g class="node" data-id="G1" data-label="Graph: web_cms (Strapi, Sanity, Astro, ImageKit, PayPal, Turso)" data-shape="rectangle">
+  <rect x="56" y="413" width="408.74499999999983" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="260.37249999999995" y="431.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Graph: web_cms (Strapi, Sanity, Astro, ImageKit, PayPal, Turso)</text>
+</g>
+<g class="node" data-id="M1" data-label="Graph: web_cms__memory (Bugs, Root-Cause Theories, Code Edits, Fixed: Yes/No)" data-shape="rectangle">
+  <rect x="492.7449999999999" y="413" width="528.0459999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="756.7679999999998" y="431.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Graph: web_cms__memory (Bugs, Root-Cause Theories, Code Edits, Fixed: Yes/No)</text>
+</g>
+<g class="node" data-id="G2" data-label="Graph: adk_cli (Google ADK &amp; CLI Manuals)" data-shape="rectangle">
+  <rect x="1048.7909999999997" y="413" width="293.149" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1195.3654999999997" y="431.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Graph: adk_cli (Google ADK &amp; CLI Manuals)</text>
+</g>
+<g class="node" data-id="M2" data-label="Graph: adk_cli__memory (ADK/CLI Bugs, Theories, Proven Code Edits)" data-shape="rectangle">
+  <rect x="1369.9399999999998" y="413" width="456.9099999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1598.3949999999998" y="431.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Graph: adk_cli__memory (ADK/CLI Bugs, Theories, Proven Code Edits)</text>
+</g>
+<g class="node" data-id="G3" data-label="Graph: 3d_modeling (Unreal, Blender, Three.js, A-Frame)" data-shape="rectangle">
+  <rect x="1854.8499999999997" y="413" width="372.4359999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="2041.0679999999998" y="431.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Graph: 3d_modeling (Unreal, Blender, Three.js, A-Frame)</text>
+</g>
+<g class="node" data-id="M3" data-label="Graph: 3d_modeling__memory (3D/Shader/Scene Bugs, Theories, Fixes)" data-shape="rectangle">
+  <rect x="2255.285999999999" y="413" width="468.0249999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="2489.298499999999" y="431.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Graph: 3d_modeling__memory (3D/Shader/Scene Bugs, Theories, Fixes)</text>
+</g>
+</svg>

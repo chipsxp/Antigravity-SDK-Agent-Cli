@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AGY Agent CLI - Project Structure Graph</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .header h1 { font-size: 2.5em; margin-bottom: 10px; font-weight: 700; }
+        .header p { font-size: 1.1em; opacity: 0.9; }
+        .header .hint { font-size: 0.85em; opacity: 0.75; margin-top: 8px; }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+            padding: 30px;
+        }
+
+        .graph-container {
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            overflow: hidden;
+            min-height: 650px;
+        }
+
+        svg { width: 100%; height: 100%; min-height: 650px; display: block; cursor: grab; }
+
+        .sidebar {
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            padding: 20px;
+            height: fit-content;
+        }
+
+        .sidebar h3 {
+            font-size: 1.1em;
+            margin-bottom: 15px;
+            color: #333;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .stats { display: grid; gap: 12px; }
+
+        .stat-item {
+            background: white;
+            padding: 12px;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value { font-size: 1.5em; font-weight: 700; color: #333; margin-top: 4px; }
+
+        .legend { margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd; }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+        }
+
+        .legend-color { width: 16px; height: 16px; border-radius: 50%; }
+
+        circle.node { cursor: pointer; stroke: white; stroke-width: 1.5px; transition: stroke 0.15s; }
+        circle.node:hover { stroke: #333; stroke-width: 2.5px; }
+        circle.node--leaf { stroke: #fff; }
+
+        text.label {
+            pointer-events: none;
+            text-anchor: middle;
+            font-weight: 600;
+            fill: #2d3436;
+            text-shadow: 0 1px 2px rgba(255,255,255,0.8);
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            max-width: 280px;
+        }
+
+        .file-type-chart { margin-top: 20px; padding-top: 20px; border-top: 1px solid #ddd; }
+
+        .file-type-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.85em; }
+        .file-type-label { width: 44px; font-weight: 600; color: #333; }
+
+        .file-type-bar-bg { flex: 1; height: 20px; background: #e0e0e0; border-radius: 3px; overflow: hidden; }
+
+        .file-type-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 4px;
+            color: white;
+            font-size: 0.75em;
+            font-weight: 600;
+            min-width: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .content { grid-template-columns: 1fr; }
+            .header h1 { font-size: 1.8em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 AGY Agent CLI</h1>
+            <p>Project Structure &amp; Dependencies Graph — Antigravity-SDK-Agent-Cli</p>
+            <p class="hint">Click a circle to zoom in · Click the background to zoom out · Hover for details</p>
+        </div>
+
+        <div class="content">
+            <div class="graph-container">
+                <svg id="graph"></svg>
+            </div>
+
+            <div class="sidebar">
+                <h3>📊 Project Stats</h3>
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-label">Total Files</div>
+                        <div class="stat-value">253</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Python Files</div>
+                        <div class="stat-value">84</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Documentation (.md)</div>
+                        <div class="stat-value">129</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">Top-Level Groups</div>
+                        <div class="stat-value">10</div>
+                    </div>
+                </div>
+
+                <div class="file-type-chart">
+                    <h3 style="font-size: 0.95em; margin-bottom: 12px;">📁 File Types</h3>
+                    <div class="file-type-bar">
+                        <div class="file-type-label">.md</div>
+                        <div class="file-type-bar-bg">
+                            <div class="file-type-bar-fill" style="width: 51.0%;">129</div>
+                        </div>
+                    </div>
+                    <div class="file-type-bar">
+                        <div class="file-type-label">.py</div>
+                        <div class="file-type-bar-bg">
+                            <div class="file-type-bar-fill" style="width: 33.2%;">84</div>
+                        </div>
+                    </div>
+                    <div class="file-type-bar">
+                        <div class="file-type-label">Other</div>
+                        <div class="file-type-bar-bg">
+                            <div class="file-type-bar-fill" style="width: 15.8%;">40</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="legend">
+                    <h3 style="font-size: 0.95em; margin-bottom: 12px;">🎨 Legend</h3>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #667eea;"></div>
+                        <span>Core SDK (google/antigravity)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #764ba2;"></div>
+                        <span>AI Researcher App</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #f093fb;"></div>
+                        <span>Examples</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #4facfe;"></div>
+                        <span>Skills / Agent Config</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #43e97b;"></div>
+                        <span>Tests</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #ffa502;"></div>
+                        <span>Docs</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #fd79a8;"></div>
+                        <span>CI / Infra</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #b2bec3;"></div>
+                        <span>Root Config</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+    <script>
+        // Project structure data — file counts as of 2026-10-22
+        // (excludes .git, *.jpg, uv.lock, and this generated file)
+        const data = {
+            name: "AGY Agent CLI",
+            children: [
+                {
+                    name: "google/antigravity", type: "core",
+                    children: [
+                        { name: "agent.py", type: "file", size: 1, note: "Core Agent class" },
+                        { name: "types.py", type: "file", size: 1, note: "Shared type definitions" },
+                        { name: "__init__.py + tests", type: "tests", size: 3, note: "agent_test.py, types_test.py" },
+                        { name: "connections", type: "module", size: 12, note: "LLM backend connections" },
+                        { name: "conversation", type: "module", size: 3, note: "Conversation state" },
+                        { name: "hooks", type: "module", size: 8, note: "Lifecycle hooks" },
+                        { name: "tools", type: "module", size: 5, note: "Tool runner & context" },
+                        { name: "triggers", type: "module", size: 8, note: "Periodic/event triggers" },
+                        { name: "utils", type: "module", size: 3, note: "Interactive utilities" }
+                    ]
+                },
+                {
+                    name: "ai-researcher", type: "app",
+                    children: [
+                        { name: "app", type: "module", size: 11, note: "Agent app + app_utils" },
+                        { name: "tests", type: "tests", size: 31, note: "eval / integration / unit" },
+                        { name: "data", type: "module", size: 3, note: "Sample datasets" },
+                        { name: "root config", type: "file", size: 8, note: "Dockerfile, manifest, pyproject…" }
+                    ]
+                },
+                {
+                    name: "examples", type: "examples",
+                    children: [
+                        { name: "getting_started", type: "module", size: 21 },
+                        { name: "deep_dives", type: "module", size: 9 },
+                        { name: "resources", type: "module", size: 3 },
+                        { name: "README.md", type: "file", size: 1 }
+                    ]
+                },
+                {
+                    name: "skills", type: "skills",
+                    children: [
+                        { name: "google-antigravity-sdk", type: "module", size: 21, note: "SKILL.md + references + examples" },
+                        { name: "README.md", type: "file", size: 1 }
+                    ]
+                },
+                {
+                    name: ".agents", type: "skills",
+                    children: [
+                        { name: "google-antigravity-sdk", type: "module", size: 21 },
+                        { name: "agents-cli-deploy", type: "module", size: 8 },
+                        { name: "agents-cli-eval", type: "module", size: 6 },
+                        { name: "agents-cli-adk-code", type: "module", size: 3 },
+                        { name: "agents-cli-observability", type: "module", size: 3 },
+                        { name: "cli scaffold/workflow/publish", type: "module", size: 5 },
+                        { name: "AGENTS.md", type: "file", size: 1 }
+                    ]
+                },
+                {
+                    name: ".agent", type: "skills",
+                    children: [
+                        { name: "google-antigravity-sdk", type: "module", size: 21, note: "Synced skill mirror" }
+                    ]
+                },
+                {
+                    name: "docs", type: "docs",
+                    children: [
+                        { name: "project_notes", type: "module", size: 5 }
+                    ]
+                },
+                {
+                    name: ".kokoro", type: "ci",
+                    children: [
+                        { name: "CI configs & scripts", type: "module", size: 11, note: "presubmit / continuous / release" }
+                    ]
+                },
+                {
+                    name: ".github", type: "ci",
+                    children: [
+                        { name: "templates & workflows", type: "module", size: 5 }
+                    ]
+                },
+                {
+                    name: "root", type: "config",
+                    children: [
+                        { name: "README & community docs", type: "docs", size: 7, note: "README, LICENSE, CONTRIBUTING, plan…" },
+                        { name: "pyproject.toml", type: "file", size: 1 },
+                        { name: "skills-lock.json", type: "file", size: 1 },
+                        { name: ".gitignore", type: "file", size: 1 },
+                        { name: "ai_researcher_architecture.mmd", type: "file", size: 1 }
+                    ]
+                }
+            ]
+        };
+
+        const colorMap = {
+            core: "#667eea", app: "#764ba2", examples: "#f093fb", skills: "#4facfe",
+            tests: "#43e97b", docs: "#ffa502", ci: "#fd79a8", config: "#b2bec3",
+            module: "#95a5a6", file: "#dfe6e9"
+        };
+
+        function nodeColor(d) {
+            let n = d;
+            while (n) {
+                if (n.data.type && colorMap[n.data.type]) return colorMap[n.data.type];
+                n = n.parent;
+            }
+            return "#999";
+        }
+
+        const container = document.querySelector(".graph-container");
+        const width = container.clientWidth;
+        const height = 650;
+
+        const svg = d3.select("#graph").attr("viewBox", [0, 0, width, height]);
+
+        const root = d3.hierarchy(data)
+            .sum(d => d.size)
+            .sort((a, b) => b.value - a.value);
+
+        d3.pack().size([width, height]).padding(6)(root);
+
+        let focus = root;
+        const g = svg.append("g");
+        const tooltip = document.getElementById("tooltip");
+
+        const node = g.append("g")
+            .selectAll("circle")
+            .data(root.descendants().slice(1))
+            .join("circle")
+            .attr("class", d => d.children ? "node" : "node node--leaf")
+            .attr("fill", d => nodeColor(d))
+            .attr("fill-opacity", d => d.children ? 0.55 : 0.95)
+            .attr("cx", d => d.x)
+            .attr("cy", d => d.y)
+            .attr("r", d => d.r)
+            .on("mouseover", function (event, d) {
+                const path = d.ancestors().reverse().map(n => n.data.name).slice(1).join(" / ");
+                tooltip.innerHTML =
+                    `<strong>${d.data.name}</strong><br/>` +
+                    (d.data.note ? `${d.data.note}<br/>` : "") +
+                    `Path: ${path}<br/>Files: ${d.value}`;
+                tooltip.style.display = "block";
+                tooltip.style.left = (event.pageX + 12) + "px";
+                tooltip.style.top = (event.pageY + 12) + "px";
+            })
+            .on("mousemove", function (event) {
+                tooltip.style.left = (event.pageX + 12) + "px";
+                tooltip.style.top = (event.pageY + 12) + "px";
+            })
+            .on("mouseout", function () {
+                tooltip.style.display = "none";
+            })
+            .on("click", function (event, d) {
+                event.stopPropagation();
+                zoomTo(d);
+            });
+
+        const label = g.append("g")
+            .selectAll("text")
+            .data(root.descendants().slice(1))
+            .join("text")
+            .attr("class", "label")
+            .attr("x", d => d.x)
+            .attr("y", d => d.y)
+            .attr("font-size", d => Math.max(9, Math.min(d.r / 3.2, 14)))
+            .style("display", d => d.r > 22 ? "inline" : "none")
+            .text(d => d.data.name.length > 18 ? d.data.name.substring(0, 16) + "…" : d.data.name);
+
+        svg.on("click", () => zoomTo(root));
+
+        zoomTo(root);
+
+        function zoomTo(d) {
+            focus = d;
+            const k = Math.min(width, height) / (2 * d.r) * 0.95;
+
+            const t = d3.transition().duration(700).ease(d3.easeCubicOut);
+
+            node.transition(t)
+                .attr("cx", n => (n.x - d.x) * k + width / 2)
+                .attr("cy", n => (n.y - d.y) * k + height / 2)
+                .attr("r", n => n.r * k)
+                .style("opacity", n => isDescendant(n, focus) ? 1 : 0.06);
+
+            label.transition(t)
+                .attr("x", n => (n.x - d.x) * k + width / 2)
+                .attr("y", n => (n.y - d.y) * k + height / 2)
+                .attr("font-size", n => Math.max(9, Math.min((n.r * k) / 3.2, 16)))
+                .style("display", n => (n.r * k) > 22 ? "inline" : "none")
+                .style("opacity", n => isDescendant(n, focus) && (n.r * k) > 22 ? 1 : 0);
+        }
+
+        function isDescendant(n, f) {
+            let cur = n;
+            while (cur) {
+                if (cur === f) return true;
+                cur = cur.parent;
+            }
+            return false;
+        }
+
+    </script>
+
+
+</body>
+</html>
