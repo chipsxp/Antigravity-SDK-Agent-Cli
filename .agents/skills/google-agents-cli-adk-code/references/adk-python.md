@@ -837,39 +837,52 @@ When wrapping an ADK agent inside a synchronous environment (like a FastMCP Serv
 
 Instead, use `InMemoryRunner.run_debug()` as it abstracts away the complex `types.Content` parsing and session boilerplate required by the standard `run_async()` async generators.
 
-### Example: Wrapping ADK in a FastMCP Server
+### Example: Wrapping ADK in an MCP Server (`mcp >= 2.0` & `1.x` Compatible)
 
 ```python
-import sys
-from mcp.server.fastmcp import FastMCP
+import sys, builtins
+# CRITICAL: Redirect built-in print to sys.stderr BEFORE importing third-party libraries
+# so diagnostic banners never corrupt stdio JSON-RPC streams.
+_orig_print = builtins.print
+def print(*args, **kwargs):
+    kwargs["file"] = sys.stderr
+    kwargs.setdefault("flush", True)
+    _orig_print(*args, **kwargs)
+
+import asyncio
+try:
+    # mcp >= 2.0 renamed FastMCP to MCPServer
+    from mcp.server.mcpserver import MCPServer as FastMCP
+except ImportError:
+    from mcp.server.fastmcp import FastMCP
+
 from google.adk.runners import InMemoryRunner
 from google.adk.apps import App
 
-# Assuming you have an ADK app configured
-app = App(name="my_app", root_agent=root_agent)
+app = App(name="app", root_agent=root_agent)
 mcp = FastMCP("My_MCP_Server")
 
 @mcp.tool()
 async def query_agent(query: str) -> str:
-    # CRITICAL: Always redirect prints to sys.stderr inside MCP to prevent JSON-RPC corruption
-    print(f"Received query: {query}", file=sys.stderr)
-    
     runner = InMemoryRunner(app=app)
     response_text = ""
-    
+
     # run_debug abstracts session creation and Content objects
     events = await runner.run_debug(query, quiet=True)
-    
+
     for event in events:
-        if getattr(event, 'content', None):
+        if getattr(event, "content", None):
             # Extract clean text to strip out binary thought_signatures from reasoning models
-            if hasattr(event.content, 'parts') and event.content.parts:
+            if hasattr(event.content, "parts") and event.content.parts:
                 for part in event.content.parts:
-                    if hasattr(part, 'text') and part.text:
+                    if hasattr(part, "text") and part.text:
                         response_text += part.text
             else:
                 response_text += str(event.content)
-                
+
+    # Offload slow episodic memory persistence (~20-40s LLM graph extraction)
+    # to a non-blocking background task so MCP responses return immediately:
+    # asyncio.create_task(memory_store.add_memory(query, response_text))
     return response_text
 ```
 
@@ -957,6 +970,25 @@ class LocalOllamaClient(OpenAIGenericClient):
   - `INGEST_CONCURRENCY="1"` (ingest one chunk at a time)
   - `SEMAPHORE_LIMIT="2"` and pass `max_coroutines=2` to `Graphiti(...)`
   - `LOCAL_LLM_MAX_TOKENS="16384"` and `LOCAL_LLM_REASONING_EFFORT="none"`
+
+### Critical Pitfall 4: Loop-Aware Async Client Rebinding (`RuntimeError: Event loop is closed`)
+- Module-level singletons (`GraphitiStore` holding `FalkorDriver`/`redis.asyncio` and `LocalOpenAILlm` holding `AsyncOpenAI`) bind their socket pools to the event loop active on first use. When sequential `asyncio.run()` calls or `pytest-asyncio` function-scoped tests close that loop and open a new one, cached sockets fail with `RuntimeError: Event loop is closed`.
+- Fix: Track `self._bound_loop` (or key `AsyncOpenAI` instances by `id(asyncio.get_running_loop())`) and automatically rebuild DB/HTTP clients whenever `asyncio.get_running_loop() is not self._bound_loop`, while preserving heavy PyTorch GPU models (`LazyBGERerankerClient`) across loop rebinds.
+
+### Critical Pitfall 5: Ollama Silently Ignores `"tool_choice": "required"` on `OpenAILlm`
+- ADK's `OpenAILlm` defaults `kwargs["tool_choice"] = "auto"`, and Ollama's `/v1/chat/completions` accepts `"tool_choice": "required"` without HTTP 400 yet treats it as `"auto"`—allowing 8B models (e.g., `qwen3:8b`) to occasionally answer general CS concepts (`MVCC`) from parametric memory without calling RAG tools.
+- Fix: In your `OpenAILlm` completions proxy, enforce `temperature=0.0` and inspect `resp.choices[0].message.tool_calls` on the initial user-message step (`messages[-1]["role"] == "user"`); if empty on a non-greeting query, re-prompt once with an explicit tool-first system directive before allowing prose.
+
+### Critical Pitfall 6: Multi-Turn Domain State (`before_agent_callback` + `ToolContext.state`)
+- Python `ContextVar` values set inside a tool in Turn 1 do not persist across turns in `adk web` or `adk eval`. Initialize `callback_context.state["active_domain"]` in `before_agent_callback`, template `{active_domain}` in `Agent.instruction`, read/write `tool_context.state["active_domain"]` inside tools (`tool_context: Optional[ToolContext] = None`), and state `"ONLY call this tool when the user explicitly asks to switch domains"` in `switch_domain`'s docstring so mentioning integration partners (e.g., Strapi inside an ImageKit plugin domain) never triggers unprompted domain switches.
+
+### Critical Pitfall 7: 16 GB GPU VRAM Pinning & Truncated GBNF JSON Salvage
+- Ollama's `/v1/chat/completions` can ignore `extra_body.options.num_ctx`, allocating a `131,072`-token KV cache that forces model swapping alongside embeddings and rerankers on 16 GB GPUs. Pin `PARAMETER num_ctx 16384` in a zero-copy Ollama `Modelfile` (`OLLAMA_KEEP_ALIVE="1h"`), wrap `BGERerankerClient` in a lazy loader (`LazyBGERerankerClient`, `HF_HUB_OFFLINE="1"`), omit `$defs` schemas from `json_object` fallback hints, salvage truncated JSON object/primitive arrays on `max_tokens`, and trigger Redis `BGSAVE` on ingestion exit.
+
+### Critical Pitfall 8: FalkorDB Large-Graph Config, 56-Term BM25 Compaction & Auto Reranking
+- **Large-Graph Timeouts:** Container restarts reset FalkorDB `TIMEOUT=1000ms` and `MAX_QUEUED_QUERIES=25`, causing timeouts on `>3,000`-chunk cosine scans. Apply `GRAPH.CONFIG SET TIMEOUT 60000` and `MAX_QUEUED_QUERIES 200` on driver startup.
+- **64-Word BM25 Cliff:** `graphiti_core`'s `build_falkor_fulltext_query` joins words with `' | '` and drops BM25 (`return ''`) when `len(sanitized_query.split(' ')) + len(group_ids) >= 128` (~63 words!). Compact pasted stack traces to `<=56` deduplicated BM25 terms while passing the full-query embedding via `query_vector` to `graphiti.search_()`, and retrieve `top_k=12` single-sentence edge facts for multi-part technical questions.
+- **Automatic Domain-Size Reranking (`SEARCH_RERANKER_MODE="auto"`):** Cache each domain graph's `Episodic` count (`<2ms` Cypher count, cleared after ingestion); route `< 2,000`-chunk domains to `EdgeReranker.rrf` (`0 ms` overhead) and `>= 2,000`-chunk domains automatically to GPU `EdgeReranker.cross_encoder` (`BAAI/bge-reranker-v2-m3`).
 
 ---
 

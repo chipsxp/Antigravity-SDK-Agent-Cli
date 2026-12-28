@@ -201,6 +201,7 @@ It contains the dataset schema, config format, and critical gotchas. Do NOT skip
 
 **`uv run pytest` vs `agents-cli eval` — know the difference:**
 - **`uv run pytest`** — Tests *code correctness*: imports work, functions return expected types, API contracts hold. Does NOT test whether the agent behaves well.
+- **Layer 2 System `pytest` (Cross-Session & Concurrency Exceptions)** — Because ADK `eval` isolates every `EvalCase` in a fresh `InMemorySessionService` session, use targeted integration `pytest` tests *only* for multi-session memory continuity (e.g., Session 1 records `fixed="yes"`/`"no"` outcomes and Session 2 verifies `recall_past_experience` tool invocation), `asyncio.gather` concurrent session isolation, event-loop lifecycle rebinding, and multi-transport (`CLI` / `stdio MCP` / `ADK Web`) parity.
 - **`agents-cli eval`** — Tests *agent behavior*: response quality, tool usage, persona consistency, safety compliance. This is what validates your agent actually works.
 - **`agents-cli run "prompt"`** — Quick one-off smoke test during development. If testing multiple prompts use the `--start-server` option to persist the local server, which reduces overhead for repeated calls and allows resuming local sessions via `--session-id`. Use this for fast iteration, not pytest.
 

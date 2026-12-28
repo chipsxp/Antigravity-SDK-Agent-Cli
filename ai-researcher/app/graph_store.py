@@ -63,6 +63,12 @@ from graphiti_core.llm_client.config import LLMConfig, ModelSize
 from graphiti_core.llm_client.errors import EmptyResponseError, RateLimitError
 from graphiti_core.llm_client.openai_generic_client import OpenAIGenericClient
 from graphiti_core.nodes import EpisodeType
+from graphiti_core.search.search_config import (
+    EdgeReranker,
+    EdgeSearchConfig,
+    EdgeSearchMethod,
+    SearchConfig,
+)
 
 from .domains import (
     DEFAULT_DOMAIN,
@@ -71,6 +77,7 @@ from .domains import (
     manuals_group_id,
     match_domain_folder_name,
     memory_group_id,
+    search_reranker_var,
 )
 from .models import DocumentChunk
 
@@ -128,6 +135,16 @@ INGESTION_REPEAT_PENALTY = float(os.environ.get("LOCAL_INGESTION_REPEAT_PENALTY"
 #   neo4j    - fallback; point at Neo4j *Community* Edition (GPLv3), not Neo4j Desktop
 GRAPH_BACKEND = os.environ.get("GRAPH_BACKEND", "falkordb").strip().lower()
 
+# Automatic reranker selection:
+#   auto          - default; uses fast 'rrf' (0ms) for smaller domains and upgrades
+#                   automatically to GPU BGE 'cross_encoder' when a domain's ingested
+#                   Episodic chunk count is >= SEARCH_RERANKER_AUTO_MIN_CHUNKS (default 2000).
+#   rrf           - always use Reciprocal Rank Fusion (0ms extra latency)
+#   cross_encoder - always use neural GPU BAAI/bge-reranker-v2-m3
+SEARCH_RERANKER_AUTO_MIN_CHUNKS = int(
+    os.environ.get("SEARCH_RERANKER_AUTO_MIN_CHUNKS", "2000")
+)
+
 
 def is_ollama_endpoint(base_url: str = BASE_URL, api_key: str = API_KEY) -> bool:
     return "11434" in (base_url or "") or (api_key or "").strip().lower() == "ollama"
@@ -175,6 +192,8 @@ def _record_usage(response: Any) -> None:
 def flush_falkordb_snapshot() -> None:
     """Triggers a non-blocking Redis BGSAVE on FalkorDB so completed chunks persist
     to disk immediately upon finish or Ctrl+C."""
+    if "_store" in globals() and _store is not None:
+        _store._episode_count_cache.clear()
     if GRAPH_BACKEND != "falkordb":
         return
     try:
@@ -578,14 +597,78 @@ class LazyBGERerankerClient(CrossEncoderClient):
 
     def __init__(self):
         self._inner: Optional[BGERerankerClient] = None
+        self.last_rank_ms: float = 0.0
+        self.total_calls: int = 0
 
     async def rank(self, query: str, passages: list[str]) -> list[tuple[str, float]]:
         if not passages:
+            self.last_rank_ms = 0.0
             return []
+        t0 = time.perf_counter()
         if self._inner is None:
             print("[Reranker] Lazily loading BAAI/bge-reranker-v2-m3 onto device...")
             self._inner = BGERerankerClient()
-        return await self._inner.rank(query, passages)
+        ranked = await self._inner.rank(query, passages)
+        self.last_rank_ms = (time.perf_counter() - t0) * 1000.0
+        self.total_calls += 1
+        return ranked
+
+
+def compact_query_for_falkor_bm25(query: str, max_terms: int = 56) -> tuple[str, bool]:
+    """Compacts pasted stack traces / >56-token queries so FalkorDB's `MAX_QUERY_LENGTH=128`
+    (`len(' | '.join(words).split(' ')) + len(group_ids) < 128`) never silently drops BM25."""
+    import re as _re
+
+    tokens = _re.sub(r"[^a-zA-Z0-9]+", " ", query or "").split()
+    if len(tokens) <= max_terms:
+        return query, False
+
+    seen: Set[str] = set()
+    kept: List[str] = []
+    for tok in tokens:
+        low = tok.lower()
+        # Skip single-character noise and pure line numbers in stack traces first
+        if len(low) <= 1 or low.isdigit():
+            continue
+        if low not in seen:
+            seen.add(low)
+            kept.append(tok)
+            if len(kept) >= max_terms:
+                break
+    if not kept:
+        kept = tokens[:max_terms]
+    return " ".join(kept), True
+
+
+def ensure_falkordb_large_graph_config(
+    host: str = "localhost",
+    port: int = 6379,
+    password: Optional[str] = None,
+    timeout_ms: int = 60000,
+    max_queued_queries: int = 200,
+) -> Dict[str, Any]:
+    """Ensures FalkorDB runtime query timeout and queue depth are sized for 5,000-chunk
+    cosine similarity scans (re-applied automatically after container/host restarts)."""
+    info: Dict[str, Any] = {"timeout_ms": None, "max_queued_queries": None}
+    try:
+        import redis
+
+        r = redis.Redis(host=host, port=port, password=password, socket_timeout=5)
+        cur_t = r.execute_command("GRAPH.CONFIG", "GET", "TIMEOUT")
+        cur_q = r.execute_command("GRAPH.CONFIG", "GET", "MAX_QUEUED_QUERIES")
+        t_val = int(cur_t[1]) if isinstance(cur_t, (list, tuple)) and len(cur_t) > 1 else 0
+        q_val = int(cur_q[1]) if isinstance(cur_q, (list, tuple)) and len(cur_q) > 1 else 0
+        if t_val < timeout_ms:
+            r.execute_command("GRAPH.CONFIG", "SET", "TIMEOUT", timeout_ms)
+            t_val = timeout_ms
+        if q_val < max_queued_queries:
+            r.execute_command("GRAPH.CONFIG", "SET", "MAX_QUEUED_QUERIES", max_queued_queries)
+            q_val = max_queued_queries
+        info["timeout_ms"] = t_val
+        info["max_queued_queries"] = q_val
+    except Exception as err:
+        print(f"[FalkorDB] Runtime config check notice: {err}")
+    return info
 
 
 def build_driver():
@@ -595,12 +678,14 @@ def build_driver():
 
         host = os.environ.get("FALKORDB_HOST", "localhost")
         port = int(os.environ.get("FALKORDB_PORT", "6379"))
+        password = os.environ.get("FALKORDB_PASSWORD") or None
         default_db = os.environ.get("FALKORDB_DATABASE", "default_db").strip() or "default_db"
+        ensure_falkordb_large_graph_config(host=host, port=port, password=password)
         driver = FalkorDriver(
             host=host,
             port=port,
             username=os.environ.get("FALKORDB_USERNAME") or None,
-            password=os.environ.get("FALKORDB_PASSWORD") or None,
+            password=password,
             database=default_db,
         )
         return driver, f"falkordb://{host}:{port}"
@@ -625,6 +710,15 @@ class GraphitiStore:
         self.backend = GRAPH_BACKEND
         self._initialized_groups: Set[str] = set()
         self._group_drivers: Dict[str, Any] = {}
+        self._episode_count_cache: Dict[str, int] = {}
+        self._bound_loop: Optional[asyncio.AbstractEventLoop] = None
+        self._reranker = LazyBGERerankerClient()
+        self.last_search_telemetry: Dict[str, Any] = {}
+        self.search_telemetry_log: List[Dict[str, Any]] = []
+        self.uri = ""
+        self._build_graphiti_client(log_banner=True)
+
+    def _build_graphiti_client(self, log_banner: bool = False) -> None:
         graph_driver, self.uri = build_driver()
 
         llm_config = LLMConfig(
@@ -653,16 +747,35 @@ class GraphitiStore:
                 repeat_penalty=INGESTION_REPEAT_PENALTY,
             ),
             embedder=embedder,
-            cross_encoder=LazyBGERerankerClient(),
+            cross_encoder=self._reranker,
             max_coroutines=SEMAPHORE_LIMIT,
         )
-        print(
-            f"Graphiti configured: backend={self.backend} at {self.uri}; "
-            f"provider={LLM_PROVIDER!r} inference at {BASE_URL} ({LLM_MODEL}); "
-            f"embedder={EMBEDDING_MODEL} @ {EMBEDDING_BASE_URL}; "
-            f"hf_offline={os.environ.get('HF_HUB_OFFLINE', '0')!r}, reasoning_effort={REASONING_EFFORT!r}, "
-            f"max_tokens={LLM_MAX_TOKENS}, max_coroutines={SEMAPHORE_LIMIT}."
-        )
+        if log_banner:
+            print(
+                f"Graphiti configured: backend={self.backend} at {self.uri}; "
+                f"provider={LLM_PROVIDER!r} inference at {BASE_URL} ({LLM_MODEL}); "
+                f"embedder={EMBEDDING_MODEL} @ {EMBEDDING_BASE_URL}; "
+                f"hf_offline={os.environ.get('HF_HUB_OFFLINE', '0')!r}, reasoning_effort={REASONING_EFFORT!r}, "
+                f"max_tokens={LLM_MAX_TOKENS}, max_coroutines={SEMAPHORE_LIMIT}."
+            )
+
+    def _ensure_active_loop(self) -> None:
+        """Rebinds async Redis/HTTP pools cleanly if a previous asyncio event loop was closed
+        (e.g., across sequential `asyncio.run()` calls or `pytest-asyncio` function loops)
+        while preserving `self._reranker` in GPU VRAM."""
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        if self._bound_loop is None:
+            self._bound_loop = loop
+            return
+        if self._bound_loop is not loop:
+            self._bound_loop = loop
+            self._initialized_groups.clear()
+            self._group_drivers.clear()
+            self._episode_count_cache.clear()
+            self._build_graphiti_client(log_banner=False)
 
     def describe(self, domain: Optional[str] = None) -> str:
         """Backend-neutral location string for logs."""
@@ -672,6 +785,7 @@ class GraphitiStore:
 
     def _driver_for_group(self, group_id: Optional[str] = None):
         """Returns a cached driver scoped to group_id (separate FalkorDB graph, shared connection)."""
+        self._ensure_active_loop()
         if not self.client:
             return None
         base_driver = self.client.driver
@@ -685,6 +799,7 @@ class GraphitiStore:
 
     async def setup_schema(self, group_id: Optional[str] = None):
         """Creates the Graphiti range and fulltext indices on the target graph (cached per process)."""
+        self._ensure_active_loop()
         if not self.client:
             return
         cache_key = group_id or "__default__"
@@ -698,13 +813,118 @@ class GraphitiStore:
             await driver.build_indices_and_constraints()
         self._initialized_groups.add(cache_key)
 
-    async def search(self, query: str, domain: str = DEFAULT_DOMAIN, num_results: int = 10):
-        """Hybrid (semantic + BM25 + graph) search strictly isolated to `domain`'s manual graph."""
+    async def _resolve_reranker_mode(
+        self, gid: str, requested_mode: Optional[str] = None
+    ) -> tuple[str, str, Optional[int]]:
+        """Resolves `(requested_mode, effective_mode, domain_episode_count)`.
+
+        In `'auto'` mode (default), domains with `>= SEARCH_RERANKER_AUTO_MIN_CHUNKS`
+        (default 2,000) ingested chunks automatically use `'cross_encoder'`
+        (`BAAI/bge-reranker-v2-m3`), while smaller domains use `'rrf'` (0 ms overhead).
+        """
+        raw_mode = (
+            requested_mode
+            or search_reranker_var.get()
+            or os.environ.get("SEARCH_RERANKER_MODE", "auto")
+            or "auto"
+        ).strip().lower()
+
+        if raw_mode in {"cross_encoder", "cross-encoder", "bge", "neural"}:
+            return raw_mode, "cross_encoder", self._episode_count_cache.get(gid)
+        if raw_mode == "rrf":
+            return "rrf", "rrf", self._episode_count_cache.get(gid)
+
+        # Default 'auto' rule: fast cached episode count lookup (<2ms once per domain)
+        ep_count = self._episode_count_cache.get(gid)
+        if ep_count is None:
+            ep_count = await self.count_episodes(gid)
+            self._episode_count_cache[gid] = ep_count
+
+        threshold = int(
+            os.environ.get(
+                "SEARCH_RERANKER_AUTO_MIN_CHUNKS",
+                str(SEARCH_RERANKER_AUTO_MIN_CHUNKS),
+            )
+        )
+        eff_mode = "cross_encoder" if ep_count >= threshold else "rrf"
+        return "auto", eff_mode, ep_count
+
+    async def search(
+        self,
+        query: str,
+        domain: str = DEFAULT_DOMAIN,
+        num_results: int = 10,
+        reranker_mode: Optional[str] = None,
+    ):
+        """Hybrid (semantic + BM25 + graph) search strictly isolated to `domain`'s manual graph.
+
+        Supports `reranker_mode='auto'` (default: `'cross_encoder'` for large domains
+        `>= SEARCH_RERANKER_AUTO_MIN_CHUNKS` chunks, `'rrf'` for smaller domains),
+        `'rrf'`, or `'cross_encoder'`.
+        """
         if not self.client:
             return []
         gid = manuals_group_id(domain)
         await self.setup_schema(gid)
-        return await self.client.search(query, group_ids=[gid], num_results=num_results)
+
+        req_mode, eff_mode, ep_count = await self._resolve_reranker_mode(gid, reranker_mode)
+        use_cross_encoder = eff_mode == "cross_encoder"
+
+        bm25_query, clamped = compact_query_for_falkor_bm25(query)
+        t0 = time.perf_counter()
+        self._reranker.last_rank_ms = 0.0
+
+        query_vec: Optional[List[float]] = None
+        if clamped and getattr(self.client, "embedder", None) is not None:
+            # Embed the full natural-language stack trace/question while passing compacted BM25 terms
+            query_vec = await self.client.embedder.create(input_data=(query or "")[:2000])
+
+        if use_cross_encoder or clamped:
+            cfg = SearchConfig(
+                edge_config=EdgeSearchConfig(
+                    search_methods=[
+                        EdgeSearchMethod.bm25,
+                        EdgeSearchMethod.cosine_similarity,
+                    ],
+                    reranker=(
+                        EdgeReranker.cross_encoder
+                        if use_cross_encoder
+                        else EdgeReranker.rrf
+                    ),
+                ),
+                limit=num_results,
+            )
+            search_res = await self.client.search_(
+                bm25_query,
+                config=cfg,
+                group_ids=[gid],
+                query_vector=query_vec,
+            )
+            edges = list(search_res.edges or [])
+        else:
+            edges = await self.client.search(
+                bm25_query, group_ids=[gid], num_results=num_results
+            )
+
+        total_ms = (time.perf_counter() - t0) * 1000.0
+        rerank_ms = self._reranker.last_rank_ms if use_cross_encoder else 0.0
+        telemetry = {
+            "domain": domain,
+            "group_id": gid,
+            "requested_reranker_mode": req_mode,
+            "reranker_mode": eff_mode,
+            "domain_episode_count": ep_count,
+            "search_ms": round(total_ms, 2),
+            "db_retrieval_ms": round(max(0.0, total_ms - rerank_ms), 2),
+            "reranker_ms": round(rerank_ms, 2),
+            "num_results": len(edges),
+            "query_clamped": clamped,
+        }
+        self.last_search_telemetry = telemetry
+        self.search_telemetry_log.append(telemetry)
+        if len(self.search_telemetry_log) > 200:
+            self.search_telemetry_log = self.search_telemetry_log[-200:]
+        return edges
 
     async def get_existing_episode_names(self, group_id: Optional[str] = None) -> Set[str]:
         """Returns the set of Episodic node names already present in the specified graph partition."""
@@ -955,6 +1175,7 @@ class GraphitiStore:
             )
             raise
         finally:
+            self._episode_count_cache.pop(man_gid, None)
             print(
                 f"Ingestion summary for domain '{domain}' ({man_gid}): "
                 f"{completed}/{total} newly appended, {skipped} previously ingested, {failed} failed."

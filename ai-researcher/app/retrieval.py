@@ -12,7 +12,7 @@ class RetrievalEngine:
         self,
         query: str,
         domain: Optional[str] = None,
-        top_k: int = 5,
+        top_k: int = 12,
     ) -> Dict[str, Any]:
         """Performs hybrid GraphRAG retrieval strictly inside `domain`'s isolated manual graph."""
         eff_domain = (domain or active_domain_var.get() or DEFAULT_DOMAIN).strip()
@@ -26,12 +26,14 @@ class RetrievalEngine:
 
         try:
             results = await self.store.search(query, domain=eff_domain, num_results=top_k)
+            telemetry = dict(getattr(self.store, "last_search_telemetry", {}) or {})
             if not results:
                 return {
                     "domain": eff_domain,
                     "results": [],
                     "best_match_chunk": None,
                     "full_document_context": "",
+                    "telemetry": telemetry,
                 }
 
             records = []
@@ -59,6 +61,7 @@ class RetrievalEngine:
                 "results": records,
                 "best_match_chunk": best_match,
                 "full_document_context": full_context,
+                "telemetry": telemetry,
             }
         except Exception as e:
             print(f"Error during Graphiti search in domain {eff_domain!r}: {e}")

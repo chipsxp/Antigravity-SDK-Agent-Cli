@@ -58,8 +58,12 @@ class ZepMemoryStore:
 
     def __init__(self):
         self.store = get_store()
-        self.client = self.store.client
         print(f"Initialized Domain-Isolated Memory Store at {self.store.describe()}")
+
+    @property
+    def client(self):
+        self.store._ensure_active_loop()
+        return self.store.client
 
     def _effective_domain(self, domain: Optional[str] = None) -> str:
         return (domain or active_domain_var.get() or DEFAULT_DOMAIN).strip()

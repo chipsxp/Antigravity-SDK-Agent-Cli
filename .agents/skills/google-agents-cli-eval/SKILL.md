@@ -33,6 +33,7 @@ metadata:
 | `references/user-simulation.md` | Dynamic conversation testing — `eval dataset synthesize` flags, what scenarios are, compatible metrics |
 | `references/builtin-tools-eval.md` | google_search and model-internal tools — trajectory behavior, metric compatibility |
 | `references/multimodal-eval.md` | Multimodal inputs — eval dataset schema, built-in metric limitations, custom evaluator pattern |
+| `references/local-ollama-adk-eval.md` | 100% local zero-cloud ADK evaluation (`LocalEvalService`, `CustomMetricConfig` with local Ollama judge, single-GPU `parallelism=1`, `adk web` Eval tab sync, and Layer 2 cross-session pytest) |
 
 ---
 
@@ -451,6 +452,16 @@ root_agent = Agent(
 ### Model thinking mode may bypass tools
 
 Models with "thinking" enabled may skip tool calls. Use `tool_config` with `mode="ANY"` to force tool usage, or switch to a non-thinking model for predictable tool calling.
+
+### 100% Local / Offline ADK Evaluation (`LocalEvalService` + Local Ollama Judge)
+
+When running `google.adk.evaluation` completely offline without Vertex AI:
+- Include `"google-adk[eval]>=2.0.0,<3.0.0"` in `dev` dependencies (`MetricEvaluatorRegistry` imports `pandas`, `tabulate`, and `vertexai` at module load time even when only local metrics run).
+- Set `InferenceConfig(parallelism=1)` on single-GPU local Ollama so ADK's default `parallelism=4` does not queue 4 turns on one GPU and inflate `invocation_duration_v1` / latency SLAs.
+- Read `eval_metric.criterion.threshold` inside `CustomMetricConfig` functions (`_CustomMetricEvaluator` clears `eval_metric.threshold = None`).
+- Pass retrieved `function_response` payloads alongside `GOLDEN REFERENCE` to correctness judges so authentic domain-manual details are rewarded rather than flagged as fabrications.
+- Copy `.evalset.json` and `test_config.json` into `<agents_dir>/<app_name>/` and pass `LocalEvalSetResultsManager(agents_dir)` so runs appear in `uv run adk web`'s **Eval** tab.
+- See `references/local-ollama-adk-eval.md` for the full Two-Layer pattern and `--compare` Markdown reporting.
 
 ---
 

@@ -37,3 +37,17 @@
   - astro-cloudinary: `doc_Astro-Cloudinary/astro-framework.txt_1692` -> Syntax error at offset 107 near pattern
   - astro-cloudinary: `doc_Astro-Cloudinary/astro-framework.txt_1453` -> Syntax error at offset 159 near underscore
   Fix path: harden FalkorDB value escaping/parameterization in the driver, or ingest these via the Neo4j path (which does not hit this). Tracked for the FalkorDB<->Neo4j backend/failover project.
+
+### 2026-12-27 - 100% Local Ollama Switchover & 5-Gate Multi-Domain E2E Verification (`PASS` — 0 Failures)
+- **Status**: Completed
+- **Description**: Switched `ai-researcher/.env` back to `LOCAL_LLM_PROVIDER="ollama"` (`qwen3:8b-16k` + `embeddinggemma-2:latest`, `LOCAL_LLM_QUERY_REASONING_EFFORT="none"`), added automatic FalkorDB runtime `TIMEOUT=60000` / `MAX_QUEUED_QUERIES=200` tuning in `app/graph_store.py`, and built `scripts/e2e_verify_all_domains.py` + `tests/test_local_e2e_domains.py`.
+- **Notes**: Full `--full-3way` E2E run completed in `306.6s` (`5m 07s`) with **0 failures** across all 6 ingested domains (`9,784 / 9,790` chunks, `19,382` entities, `37,539` fact edges), all 3 interfaces (`Terminal CLI`, `stdio MCP Server`, `ADK Web FastAPI`, plus `switch_domain`), structured `YES`/`NO` memory recall, and cross-domain zero-leakage checks. Report saved at `docs/research_reports/local_all_domains_e2e_report.md`.
+
+### 2026-12-27 - Two-Layer Local Google ADK Evaluation & System E2E Test Harness (`12/12` ADK + `11/11` Pytest `PASS`)
+- **Status**: Completed
+- **Description**: Built a native `google.adk.evaluation` harness (`app/eval/custom_metrics.py`, `tests/eval/test_config.json`, `domain_qa_golden.evalset.json`, `adversarial_and_abstention.evalset.json`, `scripts/run_adk_eval.py`) synced to `app/` for `adk web` Eval tab compatibility, plus Layer 2 system pytest suite (`tests/test_e2e_system_conditions.py`) and RRF vs. GPU `BAAI/bge-reranker-v2-m3` Cross-Encoder A/B `--compare` benchmarking.
+- **Notes**: Quality Flywheel resolved 4 real issues (async event-loop rebinding, first-turn tool enforcement when Ollama ignores `tool_choice='required'`, `top_k=12` multi-concept edge retrieval, and `<=56`-term FalkorDB BM25 stack-trace compaction). Final scores: **12/12 PASSED** in RRF (`correctness=0.9833`, `grounding=0.9667`, `mean_turn=10.79s`) and **12/12 PASSED** in Cross-Encoder (`correctness=0.9833`, `grounding=0.9833`, `mean_turn=11.43s`), plus **11/11 PASSED** across all pytest suites. Scorecards saved at `docs/research_reports/adk_eval_scorecard.md` and `docs/research_reports/adk_eval_scorecard_cross_encoder.md`.
+
+### 2026-12-28 - Persistent RRF vs Cross-Encoder Comparison Report & Automatic Domain-Size Reranker Rule (`auto`)
+- **Status**: Completed
+- **Description**: Updated `scripts/run_adk_eval.py --compare` to persist Markdown comparison reports (`docs/research_reports/adk_eval_rrf_vs_cross_encoder_comparison.md`), implemented automatic domain-size reranker routing (`SEARCH_RERANKER_MODE="auto"`, `SEARCH_RERANKER_AUTO_MIN_CHUNKS="2000"`) in `app/graph_store.py` and `.env`, added `test_auto_reranker_domain_size_rule` in `tests/test_e2e_system_conditions.py`, and refreshed `docs/project_notes/` + drafted `/learn` skill update proposal.

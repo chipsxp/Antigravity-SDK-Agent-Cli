@@ -145,19 +145,19 @@ async def test_falkordb_structured_bug_fix_memory_isolation():
         assert len(recalled) > 0
         assert any("SRGBColorSpace" in item["content"] for item in recalled)
 
-        # 5. STRICT ISOLATION CHECK: web-cms and adk-cli must have ZERO leakage!
-        web_cms_mems = await zep.list_memories_async(domain="web-cms", limit=25)
-        assert all("SRGBColorSpace" not in m["content"] for m in web_cms_mems)
+        # 5. STRICT ISOLATION CHECK: strapi and adk-cli must have ZERO leakage!
+        strapi_mems = await zep.list_memories_async(domain="strapi", limit=25)
+        assert all("SRGBColorSpace" not in m["content"] for m in strapi_mems)
 
         adk_mems = await zep.list_memories_async(domain="adk-cli", limit=25)
         assert all("SRGBColorSpace" not in m["content"] for m in adk_mems)
 
-        web_cms_search = await zep.search_memory_async(
+        strapi_search = await zep.search_memory_async(
             "Three.js washed-out albedo texture SRGBColorSpace",
-            domain="web-cms",
+            domain="strapi",
             limit=5,
         )
-        assert all("SRGBColorSpace" not in item["content"] for item in web_cms_search)
+        assert all("SRGBColorSpace" not in item["content"] for item in strapi_search)
     finally:
         r.delete(mem_graph)
         r.delete(man_graph)

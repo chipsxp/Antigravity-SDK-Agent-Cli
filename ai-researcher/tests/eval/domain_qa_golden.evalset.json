@@ -1,0 +1,371 @@
+{
+  "eval_set_id": "domain_qa_golden",
+  "name": "Multi-Domain Golden Q&A, Inventory & Multi-Turn Switch Suite",
+  "description": "100% local golden evaluation cases across all 6 ingested framework domains plus metadata inventory routing and multi-turn switch_domain state persistence.",
+  "eval_cases": [
+    {
+      "eval_id": "paypal_sdk_card_orders",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "paypal-sdk"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_paypal_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "How does PayPal handle frontend card entry and backend REST order creation and capture?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "PayPal separates card processing across frontend and backend: on the frontend, the PayPal JavaScript SDK / Card Fields components render secure hosted fields to collect card inputs without raw card data touching merchant servers, and call backend endpoints that authenticate with PayPal's REST API (client ID/secret OAuth token) to create an Order (`/v2/checkout/orders`) and capture payment once approved."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "PayPal frontend card fields backend REST order creation capture"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "imagekit_strapi_csp",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "imagekit"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_imagekit_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "How is the ImageKit plugin configured in Strapi plugins and security CSP middlewares?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "In Strapi, the ImageKit plugin is enabled and configured in the plugins configuration (`config/plugins`) with ImageKit credentials/URL endpoint settings, and Strapi's `strapi::security` middleware (`config/middlewares`) updates `contentSecurityPolicy` directives (such as `img-src` and `media-src`) to allow `ik.imagekit.io` / ImageKit delivery domains."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "ImageKit Strapi plugin configuration security CSP middlewares"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "turso_mvcc_async_io",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "turso"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_turso_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Explain how Turso implements MVCC transaction versions and cooperative async I/O state machines."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Turso implements Multi-Version Concurrency Control (MVCC) by tracking timestamped/versioned row or page versions (`begin`/`end` transaction timestamps and snapshot visibility) so concurrent readers and writers do not block each other, while its storage/execution engine uses explicit cooperative async I/O state machines that return I/O step/completion states instead of blocking threads while waiting on disk completions."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "Turso MVCC transaction versions cooperative async I/O state machine"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "strapi_middlewares_content_api",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "strapi"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_strapi_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "How do custom middlewares, Content-Types, and the Document Service or REST API work in Strapi?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "In Strapi, Content-Types define collection or single-type schemas that automatically expose REST API routes and controllers; custom middlewares intercept the Koa `ctx`/`next` request-response lifecycle globally or per-route; and the Document Service API (`strapi.documents(...)`) / REST API performs CRUD queries, filtering, population, and draft/publish operations on content documents."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "Strapi custom middlewares Content-Types Document Service REST API"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "astro_cloudinary_security_images",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "astro-cloudinary"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_astro_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "How are Astro security configuration options (such as checkOrigin) and Cloudinary image components used?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "In Astro, `security.checkOrigin` in `astro.config` protects on-demand SSR pages and endpoints against Cross-Site Request Forgery (CSRF) by verifying that the request `Origin` header matches the site URL on state-changing requests, while Astro Cloudinary provides components like `CldImage` (configured via Cloudinary cloud name environment variables) to render optimized, transformed responsive images."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "Astro security checkOrigin Cloudinary CldImage components"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "sanity_groq_hooks_embeddings",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "sanity"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_sanity_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "How do Sanity GROQ queries, Sanity React SDK hooks, or Embeddings Index APIs work?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Sanity uses GROQ (Graph-Relational Object Queries) to filter, project, and dereference JSON documents in Content Lake, provides React SDK hooks (such as `useDocuments`, `useDocument`, or `useQuery`) for reactive document fetching and editing, and offers Embeddings Index APIs/CLI commands to index projected GROQ document fields for semantic vector similarity search."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "Sanity GROQ queries React SDK hooks Embeddings Index"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "inventory_list_ingested_manuals",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "strapi"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_inventory_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "What domain libraries and manuals have been ingested into FalkorDB so far?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "The ingested FalkorDB domain libraries include `paypal-sdk`, `imagekit`, `turso`, `strapi`, `astro-cloudinary`, and `sanity` (along with available domain folders such as `adk-cli` and `3d-modeling`), reporting their ingested chunk counts and saved experience counts."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "list_ingested_manuals",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "multiturn_switch_domain_strapi_to_turso",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "strapi"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_switch_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Please switch the active domain library to turso."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Switched the active domain library to `turso`."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "switch_domain",
+                "args": {
+                  "domain": "turso"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        },
+        {
+          "invocation_id": "inv_switch_2",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Now query the active domain documentation to explain how Turso handles async I/O completions."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "In the `turso` domain, async I/O uses a cooperative non-blocking state machine and `Completion` callbacks/objects where storage operations submit I/O requests and yield `IO` states until completion rather than blocking threads."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "Turso async I/O completions state machine"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    }
+  ]
+}

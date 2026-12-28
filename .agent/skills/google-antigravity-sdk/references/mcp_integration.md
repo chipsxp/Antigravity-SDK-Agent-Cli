@@ -169,6 +169,26 @@ policies = [
 See [Safety Policies](safety_policies.md) for more details on how to configure
 policies.
 
+## Pattern: Wrapping a Local Google ADK + Graphiti Agent as a Stdio MCP Server
+
+When exposing a 100% local Google ADK + Graphiti (`FalkorDB` + Ollama) knowledge-graph researcher to Google Antigravity SDK agents or the Antigravity IDE over `stdio`:
+
+1. **Launch as a Package Module with Forward-Slash `--directory`:**
+   Use `uv --directory C:/path/to/ai-researcher run python -m app.mcp_server` so `.venv`, `.env`, and relative package imports (`from .agent import app`) resolve cleanly on Windows and POSIX:
+   ```python
+   researcher_mcp = types.McpStdioServer(
+       name="ai-researcher",
+       command="uv",
+       args=["--directory", "C:/path/to/ai-researcher", "run", "python", "-m", "app.mcp_server"],
+   )
+   ```
+2. **Protect Stdio JSON-RPC Streams Before Third-Party Imports:**
+   Redirect `builtins.print` to `sys.stderr` at the very top of `mcp_server.py` (before importing `graphiti_core`, `torch`, or `google.adk`) so startup banners never corrupt `stdout`.
+3. **`mcp >= 2.0` Import Compatibility:**
+   `mcp 2.x` renamed `FastMCP` to `MCPServer`. Use `from mcp.server.mcpserver import MCPServer as FastMCP` with a `try/except ImportError` fallback to `from mcp.server.fastmcp import FastMCP`.
+4. **Domain-Isolated Graphs & Non-Blocking Memory Writes:**
+   Partition framework manuals (`<domain_slug>`) separately from structured engineering experiences (`<domain_slug>__memory` storing bug, root-cause theory, code edits, and `fixed: yes|no|pending`), and offload post-answer `add_episode` memory extraction via `asyncio.create_task(...)` so `ask_researcher` returns immediately without waiting 20–40s for background graph extraction.
+
 ## Gotchas
 
 > [!WARNING] **Identifier Safety**: FastMCP (used under the hood) requires tool

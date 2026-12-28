@@ -131,3 +131,52 @@ docs/Neo4j-2eeeb123-Created-2026-06-28.txt
 # Graphify cache
 graphify-out/cache/
 
+# --- Secrets & credentials (never commit; keep only *.example templates) ---
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+credentials.json
+client_secret*.json
+service-account*.json
+*-service-account*.json
+application_default_credentials.json
+.netrc
+.npmrc
+.pypirc
+*.tfvars
+!*.tfvars.example
+secrets/
+.secrets/
+
+# --- Local database dumps & runtime state (FalkorDB / Redis / Neo4j) ---
+*.rdb
+*.aof
+dump.rdb
+appendonly*
+neo4j-data/
+falkordb-data/
+*.pid
+*.err
+
+# --- Generated ADK evaluation output (re-created by scripts/run_adk_eval.py) ---
+# Canonical datasets live in ai-researcher/tests/eval/. The runner copies them into
+# ai-researcher/app/ so `adk web` can see them; those copies and the run artifacts
+# are generated, not source.
+ai-researcher/app/*.evalset.json
+ai-researcher/app/test_config.json
+ai-researcher/artifacts/
+ai-researcher/*.evalset_result.json
+ai-researcher/app/.adk/
+

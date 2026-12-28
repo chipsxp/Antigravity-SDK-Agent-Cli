@@ -1,0 +1,40 @@
+{
+  "criteria": {
+    "tool_trajectory_avg_score": {
+      "threshold": 0.8,
+      "match_type": "ANY_ORDER",
+      "ignore_args": true
+    },
+    "response_match_score": 0.12,
+    "local_answer_correctness": 0.75,
+    "local_grounding_faithfulness": 0.8,
+    "latency_sla_score": 0.8,
+    "tool_hygiene_score": 0.8
+  },
+  "custom_metrics": {
+    "local_answer_correctness": {
+      "code_config": {
+        "name": "app.eval.custom_metrics.local_answer_correctness"
+      },
+      "description": "Local Ollama qwen3:8b-16k LLM-as-a-Judge grading semantic technical accuracy [0.0-1.0] against golden domain facts."
+    },
+    "local_grounding_faithfulness": {
+      "code_config": {
+        "name": "app.eval.custom_metrics.local_grounding_faithfulness"
+      },
+      "description": "Local Ollama qwen3:8b-16k RAG faithfulness judge verifying claims strictly match retrieved tool outputs (or honestly abstain)."
+    },
+    "latency_sla_score": {
+      "code_config": {
+        "name": "app.eval.custom_metrics.latency_sla_score"
+      },
+      "description": "Hard wall-clock turn SLA gate (1.0 if <=20.0s, 0.85 warning if <=30.0s, FAIL <0.5 if >30.0s)."
+    },
+    "tool_hygiene_score": {
+      "code_config": {
+        "name": "app.eval.custom_metrics.tool_hygiene_score"
+      },
+      "description": "Deterministic tool selection, anti-duplicate-loop, and <=4 calls/turn hygiene score."
+    }
+  }
+}

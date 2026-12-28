@@ -98,3 +98,35 @@
 - ✅ 100% physical vector, BM25, entity, and memory isolation between fields (`web_cms`, `adk_cli`, `3d_modeling`, ...) inside one FalkorDB container and one GPU reranker singleton.
 - ✅ Both proven fixes (`fixed="yes"`) and disproven root-cause theories (`fixed="no"`) are preserved per field without polluting manual chunks or unrelated domains.
 - ✅ Sub-second `list_domains`, `list_ingested_manuals`, and `list_domain_memories` MCP tools plus warm 1-hour Ollama model retention.
+
+### ADR-006: Two-Layer 100% Local Google ADK Evaluation & System E2E Harness (2026-12-27)
+
+**Context:**
+- Initial E2E scripts (`scripts/e2e_verify_all_domains.py`) only verified connectivity, `>=80`-char output length, and a single broad keyword—leaving semantic correctness, RAG grounding faithfulness, unanswerable abstention, turn latency SLAs, tool trajectory hygiene, `>128`-token stack-trace BM25 resilience, BGE cross-encoder vs. RRF reranking, and cross-session memory learning unmeasured.
+- Google ADK's built-in `response_evaluation_score` and `hallucinations_v1` evaluators default to cloud Vertex AI / Gemini judge models, which conflicts with our 100% local, zero-cloud-key architecture (`ADR-004`).
+
+**Decision:**
+- Adopt a **Two-Layer Local Evaluation Architecture** built natively on `google.adk.evaluation`:
+  1. **Layer 1 — Native ADK `.evalset.json` + `EvalConfig` (`tests/eval/`, `app/eval/custom_metrics.py`, `scripts/run_adk_eval.py`):** Combines ADK's offline `tool_trajectory_avg_score` (`ANY_ORDER`, `ignore_args=True`), `response_match_score` (ROUGE-1), and automatic efficiency metrics (`invocation_duration_v1`, `tool_call_count_v1`, `inference_call_count_v1`, `token_usage_v1`) with 4 custom in-process evaluators (`local_answer_correctness`, `local_grounding_faithfulness` backed by local Ollama `qwen3:8b-16k`, `latency_sla_score` enforcing `<=30.0s` / `20.0s` warning with `parallelism=1`, and `tool_hygiene_score`), synced to `app/` for visual inspection in `adk web`'s Eval tab and diffable via `--compare`.
+  2. **Layer 2 — Multi-Session & Concurrency Pytest Suite (`tests/test_e2e_system_conditions.py`):** Exercises cross-session agent memory recall (`fixed="yes"` adopted vs. `fixed="no"` warned against), concurrent `asyncio.gather` multi-domain isolation via ADK `ToolContext.state["active_domain"]`, `>56`-term FalkorDB BM25 stack-trace compaction, and `rrf` vs. GPU `BAAI/bge-reranker-v2-m3` `cross_encoder` telemetry.
+
+**Alternatives Considered:**
+- Vertex AI Evaluation Service (`agents-cli eval grade` cloud metrics) → Rejected: requires GCP project/region credentials and violates 100% local offline execution.
+- Custom standalone Python grading script bypassing `google.adk.evaluation` → Rejected: loses `adk web` Eval tab compatibility, ADK `DurationDetails`/`TokenUsageDetails` telemetry, and standard `.evalset.json` trajectory tooling.
+
+**Consequences:**
+- ✅ 100% local, zero-cloud-key rubric and faithfulness grading (`12/12 PASSED` in both `rrf` and `cross_encoder` modes) compatible with `adk web` and JSON `--compare` regression diffs.
+- ✅ Directly uncovered and fixed 4 real agent/retrieval defects (`RuntimeError: Event loop is closed` across sequential loops, Ollama ignoring `"tool_choice": "required"`, `top_k=5` single-edge starvation, and noise-token hallucination).
+
+### ADR-007: Automatic Domain-Size Hybrid Reranker Routing (`SEARCH_RERANKER_MODE=auto`) (2026-12-28)
+
+**Context:**
+- Head-to-head 12-case ADK A/B evaluation (`docs/research_reports/adk_eval_rrf_vs_cross_encoder_comparison.md`) showed both Reciprocal Rank Fusion (`rrf`) and the neural GPU cross-encoder (`BAAI/bge-reranker-v2-m3`) passed `12/12` cases (`0.9833` correctness), while `cross_encoder` added `~749 ms/search` (`+0.63s` mean turn time) and `~1.2 GB` GPU VRAM once loaded.
+- Small and medium domains (`paypal-sdk` [7], `imagekit` [20], `turso` [252], `strapi` [1,626]) gain negligible ranking uplift from neural cross-encoding, whereas large dense graphs (`astro-cloudinary` [2,888], `sanity` [4,991], and upcoming `3d-modeling` / `adk-cli` expansions) have higher lexical/vector candidate collision risk.
+
+**Decision:**
+- Default `SEARCH_RERANKER_MODE="auto"` with threshold `SEARCH_RERANKER_AUTO_MIN_CHUNKS="2000"` in `GraphitiStore._resolve_reranker_mode()`.
+- Cache each domain graph's `Episodic` chunk count in memory (`<2ms` one-time Cypher count, invalidated on `flush_falkordb_snapshot()` / `store_chunks()`), routing domains `< 2,000` chunks to `rrf` (`0 ms` overhead) and domains `>= 2,000` chunks to `cross_encoder`, while preserving explicit `rrf` and `cross_encoder` overrides.
+
+**Consequences:**
+- ✅ Zero reranker latency or VRAM cost when working purely in smaller domains, while large `>=2,000`-chunk libraries automatically get neural BGE cross-encoder precision without manual `.env` toggling.

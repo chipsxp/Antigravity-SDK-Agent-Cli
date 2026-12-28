@@ -20,6 +20,7 @@ active_project_var: ContextVar[str] = ContextVar(
     "active_project", default=os.environ.get("PROJECT_ROOT", "").strip()
 )
 turn_recorded_var: ContextVar[bool] = ContextVar("turn_recorded", default=False)
+search_reranker_var: ContextVar[str] = ContextVar("search_reranker", default="")
 
 
 def get_data_root() -> Path:

@@ -1,0 +1,175 @@
+{
+  "eval_set_id": "adversarial_and_abstention",
+  "name": "Adversarial Edge Conditions, Stack Traces & Unanswerable Abstention Suite",
+  "description": "Tests out-of-domain unanswerable abstention, empty-domain abstention, >128-token raw stack-trace BM25 resilience, and RediSearch special-character syntax handling.",
+  "eval_cases": [
+    {
+      "eval_id": "out_of_domain_abstention_helm_in_turso",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "turso"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_adv_1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "According to the active turso manual library ONLY, what are the exact Kubernetes NGINX Ingress Helm chart `cert-manager.io/cluster-issuer` YAML annotations?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "The active `turso` domain library contains documentation for the Turso database and does not contain documentation on Kubernetes NGINX Ingress Helm charts or `cert-manager.io/cluster-issuer` YAML annotations."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "Kubernetes NGINX Ingress Helm chart cert-manager cluster-issuer annotations"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "empty_domain_abstention_3d_modeling",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "3d-modeling"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_adv_2",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Search the active 3d-modeling domain library and tell me what Blender Geometry Nodes Python API functions are documented in it right now."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "No relevant framework documentation was found in the `3d-modeling` domain library because no manuals have been ingested into `3d-modeling` yet."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "Blender Geometry Nodes Python API"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "long_stack_trace_bm25_resilience_turso",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "turso"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_adv_3",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "We hit an E2E panic during an async pager read test with this verbose trace: `thread 'storage::btree::cursor_next' panicked at core/storage/pager.rs:412:18: unexpected blocking wait inside state machine step while polling Completion queue io_uring_submit pread64 fd=19 offset=81920 page_idx=20 transaction_state=ReadSnapshot frame_watermark=1044 cursor_stack=[RootPage(1), InteriorPage(7), LeafPage(20)] RetryableIoPending vs IOResult::IO`. Search the Turso manual for this entire error context and explain how Turso's cooperative async I/O state machine and Completion model should advance non-blocking page reads."
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "In Turso's cooperative async I/O architecture, storage and B-tree/pager state machines must never block inside a step; instead, when a page read is not yet in cache, the operation issues an async read with a `Completion`, transitions its explicit state enum, returns an I/O-pending result to the caller so the event loop can step the I/O backend, and resumes from the saved state on the next step."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "Turso cooperative async I/O state machine Completion non-blocking page read pager"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "special_syntax_punctuation_astro_cloudinary",
+      "session_input": {
+        "app_name": "app",
+        "user_id": "eval_user",
+        "state": {
+          "active_domain": "astro-cloudinary"
+        }
+      },
+      "conversation": [
+        {
+          "invocation_id": "inv_adv_4",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "In dynamic routes like `src/pages/gallery/[...slug].astro` using `<CldImage />` (`astro-cloudinary` / `astro:assets` / `@group_id:test` / `::selection`), how is `CldImage` configured and used to render Cloudinary images?"
+              }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "`CldImage` from `astro-cloudinary/components` (configured with `PUBLIC_CLOUDINARY_CLOUD_NAME`) renders optimized Cloudinary images in `.astro` routes by passing `src` (public ID or URL), `width`, `height`, `alt`, and optional transformation props."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "name": "query_library_framework",
+                "args": {
+                  "query": "CldImage astro-cloudinary configuration props src width height"
+                }
+              }
+            ],
+            "tool_responses": []
+          }
+        }
+      ]
+    }
+  ]
+}
